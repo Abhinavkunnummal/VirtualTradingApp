@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tradeverse_mobile/core/network/api_client.dart';
+import 'package:tradeverse_mobile/core/network/api_exceptions.dart';
 import 'package:tradeverse_mobile/core/network/live_ticker_service.dart';
 import 'package:tradeverse_mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tradeverse_mobile/features/portfolio/presentation/providers/portfolio_provider.dart';
@@ -214,6 +215,9 @@ final candlesProvider = FutureProvider.autoDispose.family<List<CandleData>, Cand
         return list.map((c) => CandleData.fromJson(c as Map<String, dynamic>)).toList();
       }
     }
+  } on ApiException catch (e) {
+    // Unreachable server: the other endpoints live there too, so stop here
+    if (e.isNetworkError) rethrow;
   } catch (_) {}
 
   // 2. Fallback endpoint: /market-data/candles/:symbol

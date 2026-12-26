@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tradeverse_mobile/core/network/api_client.dart';
 import 'package:tradeverse_mobile/core/network/token_storage.dart';
@@ -26,6 +27,9 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
     onAuthSuccess: (token) {
       ref.read(liveQuotesProvider.notifier).updateAuthToken(token);
     },
+    onTokenRefreshed: (token) {
+      ref.read(liveQuotesProvider.notifier).setAuthToken(token);
+    },
     onLogout: () {
       ref.read(liveQuotesProvider.notifier).updateAuthToken(null);
     },
@@ -41,22 +45,25 @@ class AuthNotifier extends StateNotifier<AuthState> {
   final TokenStorage tokenStorage;
   final void Function(String token)? onAuthSuccess;
   final void Function()? onLogout;
+  final void Function(String token)? onTokenRefreshed;
 
   AuthNotifier({
     required this.apiClient,
     required this.tokenStorage,
     this.onAuthSuccess,
     this.onLogout,
+    this.onTokenRefreshed,
   }) : super(AuthState.initial()) {
     apiClient.onSessionExpired = handleSessionExpired;
+    apiClient.onTokenRefreshed = (token) => onTokenRefreshed?.call(token);
     checkAuthStatus();
   }
 
   Future<void> checkAuthStatus() async {
     state = AuthState.loading();
+    UserModel? cachedUser;
     try {
-      final isDemo = await tokenStorage.isDemoMode();
-      if (isDemo) {
+      if (await tokenStorage.isDemoMode()) {
         state = AuthState.demoMode();
         return;
       }
@@ -70,24 +77,37 @@ class AuthNotifier extends StateNotifier<AuthState> {
       apiClient.setAuthToken(token);
       onAuthSuccess?.call(token);
 
+      // Open the app straight away for a returning user; the server may take a minute to
+      // wake, so the session is verified in the background.
+      final cachedJson = await tokenStorage.getCachedUser();
+      if (cachedJson != null) {
+        cachedUser = UserModel.fromJson(cachedJson);
+        state = AuthState.authenticated(cachedUser);
+      }
+
       final response = await apiClient.get<Map<String, dynamic>>(ApiConstants.me);
-      if (response.statusCode == 200 && response.data?['success'] == true) {
-        final user = UserModel.fromJson(response.data!['user'] as Map<String, dynamic>);
+      if (!mounted || await tokenStorage.getAccessToken() == null) return; // logged out meanwhile
+      final user = UserModel.fromJson(response.data!['user'] as Map<String, dynamic>);
+      await tokenStorage.saveCachedUser(user.toJson());
+      // Screens reload on every auth change, so skip it when nothing is different
+      if (!mounted) return;
+      if (cachedUser == null || jsonEncode(cachedUser.toJson()) != jsonEncode(user.toJson())) {
         state = AuthState.authenticated(user);
-      } else {
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 401 || e.statusCode == 404) {
+        // The session was rejected, or the account no longer exists
         await tokenStorage.clearTokens();
         apiClient.clearAuthToken();
         onLogout?.call();
-        state = AuthState.unauthenticated();
+        if (mounted) state = AuthState.unauthenticated('Your session has expired. Please log in again.');
+      } else if (cachedUser == null) {
+        // Server unreachable: the tokens stay valid, so the next launch can still sign in
+        state = AuthState.unauthenticated('Could not reach the server. Please try again in a moment.');
       }
     } catch (_) {
-      // Offline fallback: check if demo mode enabled
-      final isDemo = await tokenStorage.isDemoMode();
-      if (isDemo) {
-        state = AuthState.demoMode();
-      } else {
-        state = AuthState.unauthenticated();
-      }
+      if (mounted && cachedUser == null) state = AuthState.unauthenticated();
     }
   }
 
@@ -107,6 +127,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         apiClient.setAuthToken(accessToken);
         await tokenStorage.saveTokens(accessToken: accessToken, refreshToken: refreshToken);
         await tokenStorage.setDemoMode(false);
+        await tokenStorage.saveCachedUser(user.toJson());
         onAuthSuccess?.call(accessToken);
 
         state = AuthState.authenticated(user);
@@ -150,6 +171,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         apiClient.setAuthToken(accessToken);
         await tokenStorage.saveTokens(accessToken: accessToken, refreshToken: refreshToken);
         await tokenStorage.setDemoMode(false);
+        await tokenStorage.saveCachedUser(user.toJson());
         onAuthSuccess?.call(accessToken);
 
         state = AuthState.authenticated(user);

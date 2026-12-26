@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,12 @@ import 'package:tradeverse_mobile/features/auth/presentation/providers/auth_prov
 import 'package:tradeverse_mobile/features/markets/domain/market_models.dart';
 
 final isOfflineFallbackActiveProvider = StateProvider<bool>((ref) => false);
+
+/// Replaces the offline list with real data as soon as the server is back.
+void _retrySoon(Ref ref) {
+  final timer = Timer(const Duration(seconds: 10), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+}
 
 final marketOverviewProvider = FutureProvider<List<InstrumentModel>>((ref) async {
   final bool isTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
@@ -38,6 +45,7 @@ final marketOverviewProvider = FutureProvider<List<InstrumentModel>>((ref) async
       // Fallback to baseline demo instruments if backend unreachable
       ref.read(isOfflineFallbackActiveProvider.notifier).state = true;
     }
+    _retrySoon(ref);
   }
 
   // Demo baseline instruments (explicitly labelled)
@@ -594,6 +602,7 @@ final instrumentSearchResultsProvider = FutureProvider<List<InstrumentModel>>((r
       // Fallback
       ref.read(isOfflineFallbackActiveProvider.notifier).state = true;
     }
+    _retrySoon(ref);
   }
 
   // Fallback in-memory filter

@@ -12,14 +12,14 @@ export const marketDataRouter = express.Router();
 
 marketDataRouter.use(optionalAuth);
 
-/** Replaces catalog placeholder prices with live quotes, waiting at most a few seconds. */
+/** Replaces catalog placeholder prices with live quotes, waiting at most about a second. */
 const withLivePrices = async (instruments: any[]) => {
   if (process.env.NODE_ENV === 'test' || instruments.length === 0) return instruments;
   const symbols = instruments.slice(0, 300).map((i) => i.symbol as string);
   // Warms the quote cache; rows still missing after the deadline are filled by the ticker stream
   await Promise.race([
     RealtimeMarketService.getLiveQuotes(symbols, 60 * 1000),
-    new Promise((resolve) => setTimeout(resolve, 5000)),
+    new Promise((resolve) => setTimeout(resolve, 1200)),
   ]);
   return instruments.map((item) => {
     const quote = RealtimeMarketService.peekQuote(item.symbol);

@@ -158,6 +158,88 @@ void main() {
       expect(authNotifier.state.isAuthenticated, isTrue);
     });
 
+    ResponseBody jsonBody(String body, int status) => ResponseBody.fromString(
+          body,
+          status,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+    const profile = '{"id": "usr_01", "email": "pro@tradeverse.ai", "displayName": "Alpha Pro"}';
+
+    test('Requests that expire together share one refresh', () async {
+      await tokenStorage.saveTokens(accessToken: 'expired', refreshToken: 'refresh_1');
+      apiClient.setAuthToken('expired');
+      var refreshCalls = 0;
+      apiClient.dio.httpClientAdapter = _MockHttpClientAdapter((options) {
+        if (options.path.contains(ApiConstants.refresh)) {
+          refreshCalls++;
+          return jsonBody('{"success": true, "accessToken": "fresh", "refreshToken": "refresh_2"}', 200);
+        }
+        return options.headers['Authorization'] == 'Bearer fresh'
+            ? jsonBody('{"success": true}', 200)
+            : jsonBody('{"success": false}', 401);
+      });
+
+      final responses = await Future.wait([
+        apiClient.get<Map<String, dynamic>>(ApiConstants.portfolio),
+        apiClient.get<Map<String, dynamic>>(ApiConstants.me),
+        apiClient.get<Map<String, dynamic>>(ApiConstants.notifications),
+      ]);
+
+      expect(responses.map((r) => r.statusCode), everyElement(200));
+      expect(refreshCalls, 1);
+      expect(sessionExpiredTriggered, isFalse);
+      expect(await tokenStorage.getRefreshToken(), 'refresh_2');
+    });
+
+    test('Launch with an expired access token renews it instead of logging out', () async {
+      await tokenStorage.saveTokens(accessToken: 'expired', refreshToken: 'refresh_1');
+      apiClient.dio.httpClientAdapter = _MockHttpClientAdapter((options) {
+        if (options.path.contains(ApiConstants.refresh)) {
+          return jsonBody('{"success": true, "accessToken": "fresh", "refreshToken": "refresh_2"}', 200);
+        }
+        return options.headers['Authorization'] == 'Bearer fresh'
+            ? jsonBody('{"success": true, "user": $profile}', 200)
+            : jsonBody('{"success": false}', 401);
+      });
+
+      final notifier = AuthNotifier(apiClient: apiClient, tokenStorage: tokenStorage);
+      await notifier.checkAuthStatus();
+
+      expect(notifier.state.isAuthenticated, isTrue);
+      expect(await tokenStorage.getAccessToken(), 'fresh');
+    });
+
+    test('A returning user stays signed in while the server is unreachable', () async {
+      await tokenStorage.saveTokens(accessToken: 'token', refreshToken: 'refresh_1');
+      await tokenStorage.saveCachedUser(
+        const UserModel(id: 'usr_01', email: 'pro@tradeverse.ai', displayName: 'Alpha Pro').toJson(),
+      );
+      apiClient.dio.httpClientAdapter = _MockHttpClientAdapter((options) {
+        throw DioException(requestOptions: options, type: DioExceptionType.connectionError);
+      });
+
+      final notifier = AuthNotifier(apiClient: apiClient, tokenStorage: tokenStorage);
+      await notifier.checkAuthStatus();
+
+      expect(notifier.state.isAuthenticated, isTrue);
+      expect(notifier.state.user?.displayName, 'Alpha Pro');
+      expect(await tokenStorage.getRefreshToken(), 'refresh_1');
+    });
+
+    test('A rejected refresh token ends the session', () async {
+      await tokenStorage.saveTokens(accessToken: 'expired', refreshToken: 'revoked');
+      apiClient.dio.httpClientAdapter =
+          _MockHttpClientAdapter((options) => jsonBody('{"success": false}', 401));
+
+      final notifier = AuthNotifier(apiClient: apiClient, tokenStorage: tokenStorage);
+      await notifier.checkAuthStatus();
+
+      expect(notifier.state.status, AuthStatus.unauthenticated);
+      expect(await tokenStorage.getAccessToken(), isNull);
+    });
+
     test('401 from unauthenticated request does not wipe valid cached tokens', () async {
       apiClient.clearAuthToken();
       await tokenStorage.saveTokens(

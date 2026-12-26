@@ -6,6 +6,8 @@ import { SocketService } from '../../services/socket.service';
 import { RateLimitBudgetGuard, sharedAlphaVantageBudget } from './rateLimitBudget';
 import { CandleInterval } from './marketData.service';
 import { clampToSession, isBeforeOpen } from './marketSession';
+import { binanceGet } from './quoteProviders';
+import { settleOnFailure } from './socketGuard';
 
 export { RateLimitBudgetGuard, sharedAlphaVantageBudget };
 
@@ -176,6 +178,9 @@ export class ChartStreamService {
   private static reconnectTimer: NodeJS.Timeout | null = null;
   private static reconnectDelay = 1000;
   private static isConnectingWs = false;
+  private static lastKlineAt = 0;
+  private static cryptoPollTimer: NodeJS.Timeout | null = null;
+  private static isPollingCrypto = false;
 
   // Active Binance streams -> set of RoomSubscriptions
   private static binanceStreamToRooms = new Map<string, Map<string, RoomSubscription>>();
@@ -382,6 +387,36 @@ export class ChartStreamService {
     } else {
       this.ensureBinanceWsConnected();
     }
+
+    if (process.env.NODE_ENV === 'test') return;
+    // Draw the current bar at once, and keep charts moving over REST whenever the stream is down
+    this.pollCryptoStream(streamName).catch(() => undefined);
+    if (!this.cryptoPollTimer) {
+      this.cryptoPollTimer = setInterval(() => this.pollCryptoIfStalled(), 2000);
+    }
+  }
+
+  private static async pollCryptoIfStalled(): Promise<void> {
+    if (this.isPollingCrypto || Date.now() - this.lastKlineAt < 5000) return;
+    this.isPollingCrypto = true;
+    try {
+      await Promise.allSettled(Array.from(this.binanceStreamToRooms.keys()).map((s) => this.pollCryptoStream(s)));
+    } finally {
+      this.isPollingCrypto = false;
+    }
+  }
+
+  /** Loads the forming kline over REST and publishes it like a streamed one. */
+  private static async pollCryptoStream(streamName: string): Promise<void> {
+    const [pair, interval] = streamName.split('@kline_');
+    const rows = await binanceGet(`/api/v3/klines?symbol=${pair.toUpperCase()}&interval=${interval}&limit=1`);
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) return;
+    this.processBinanceMessage({
+      e: 'kline',
+      s: pair,
+      k: { t: row[0], o: row[1], h: row[2], l: row[3], c: row[4], v: row[5], i: interval },
+    });
   }
 
   private static unregisterCryptoStream(symbol: string, interval: string, roomName: string): void {
@@ -405,6 +440,8 @@ export class ChartStreamService {
 
       // If no crypto rooms remain, close the WS connection completely
       if (this.binanceStreamToRooms.size === 0) {
+        if (this.cryptoPollTimer) clearInterval(this.cryptoPollTimer);
+        this.cryptoPollTimer = null;
         this.closeBinanceWs();
       }
     }
@@ -444,6 +481,7 @@ export class ChartStreamService {
           const raw = typeof event.data === 'string' ? event.data : event.data?.toString();
           if (!raw) return;
           const parsed = JSON.parse(raw);
+          if (parsed?.e === 'kline') this.lastKlineAt = Date.now();
           this.processBinanceMessage(parsed);
         } catch {
           // ignore parse errors
@@ -464,6 +502,7 @@ export class ChartStreamService {
           this.scheduleBinanceReconnect();
         }
       };
+      settleOnFailure(ws);
     } catch {
       this.binanceWs = null;
       this.isConnectingWs = false;
@@ -674,6 +713,7 @@ export class ChartStreamService {
           setTimeout(() => this.ensureFinnhubWsConnected(), 5000).unref();
         }
       };
+      settleOnFailure(ws);
     } catch {
       this.finnhubWs = null;
       this.isConnectingFinnhub = false;

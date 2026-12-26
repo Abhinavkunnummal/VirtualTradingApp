@@ -34,8 +34,9 @@ async function bootstrap() {
     }
   }
 
-  // Initialize and seed Instrument Master catalog
-  await InstrumentMasterService.init().catch((err: unknown) => {
+  // The built-in catalog is ready synchronously; database seeding continues in the background so a
+  // sleeping instance can answer its first request as early as possible
+  InstrumentMasterService.init().catch((err: unknown) => {
     console.warn('Instrument master init warning:', (err as Error).message);
   });
 

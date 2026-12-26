@@ -33,6 +33,16 @@ class UserModel {
           : null,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'email': email,
+        'displayName': displayName,
+        'experienceLevel': experienceLevel,
+        'preferredMarkets': preferredMarkets,
+        'paperAccountId': paperAccountId,
+        'createdAt': createdAt?.toIso8601String(),
+      };
 }
 
 enum AuthStatus { initial, unauthenticated, authenticated, loading, demoMode }

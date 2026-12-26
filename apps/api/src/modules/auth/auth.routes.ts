@@ -84,6 +84,10 @@ authRouter.post('/refresh', async (req, res: Response, next) => {
       ...result,
     });
   } catch (err: any) {
+    // A database outage says nothing about the token; a 401 here would log the user out
+    if (/^Mongo/.test(err?.name || '')) {
+      return res.status(503).json({ success: false, message: 'Service temporarily unavailable. Please retry.' });
+    }
     return res.status(401).json({ success: false, message: err.message });
   }
 });

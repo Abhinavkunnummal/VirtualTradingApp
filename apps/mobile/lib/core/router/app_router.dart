@@ -19,19 +19,24 @@ import '../../features/learn/presentation/learn_screen.dart';
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authProvider);
+  // Keep a single router and re-run its redirect on auth changes. Rebuilding it would throw
+  // away the open screen, including a login form being submitted.
+  final authChanges = ValueNotifier<int>(0);
+  ref.listen<AuthState>(authProvider, (_, __) => authChanges.value++);
 
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/splash',
+    refreshListenable: authChanges,
     redirect: (context, state) {
+      final authState = ref.read(authProvider);
       final isSplash = state.matchedLocation == '/splash';
       final isLoggingIn = state.matchedLocation == '/login';
       final isRegistering = state.matchedLocation == '/register';
 
       // While checking auth status at launch, stay on splash screen
       if (authState.status == AuthStatus.initial || authState.status == AuthStatus.loading) {
-        return isSplash ? null : '/splash';
+        return (isSplash || isLoggingIn || isRegistering) ? null : '/splash';
       }
 
       final hasAccess = authState.isAuthenticated || authState.isDemoMode;
@@ -161,4 +166,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  ref.onDispose(() {
+    router.dispose();
+    authChanges.dispose();
+  });
+  return router;
 });
