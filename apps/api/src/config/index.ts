@@ -16,7 +16,7 @@ const envSchema = z.object({
   ALPHA_VANTAGE_RPD: z.coerce.number().int().min(1).default(25),
   FINNHUB_API_KEY: z.string().optional().default(''),
   TWELVE_DATA_API_KEY: z.string().optional().default(''),
-  BINANCE_WS_URL: z.string().default('wss://stream.binance.com:9443/ws'),
+  BINANCE_WS_URL: z.string().default('wss://data-stream.binance.vision/ws'),
   ANGEL_ONE_API_KEY: z.string().optional().default(''),
   ANGEL_ONE_CLIENT_CODE: z.string().optional().default(''),
   ANGEL_ONE_PIN: z.string().optional().default(''),
@@ -51,7 +51,9 @@ export const config = {
   finnhubApiKey: env.FINNHUB_API_KEY,
   twelveDataApiKey: env.TWELVE_DATA_API_KEY,
   binanceWsUrl: env.BINANCE_WS_URL,
-  binanceWsFallbackUrl: 'wss://data-stream.binance.vision/ws',
+  binanceWsFallbackUrl: env.BINANCE_WS_URL.includes('binance.vision')
+    ? 'wss://stream.binance.com:9443/ws'
+    : 'wss://data-stream.binance.vision/ws',
   angelOneApiKey: env.ANGEL_ONE_API_KEY,
   angelOneClientCode: env.ANGEL_ONE_CLIENT_CODE,
   angelOnePin: env.ANGEL_ONE_PIN,
@@ -71,7 +73,7 @@ export function validateEnvironment(): { isValid: boolean; missing: string[]; wa
   }
 
   if (!process.env.ANGEL_ONE_API_KEY || !process.env.ANGEL_ONE_CLIENT_CODE) {
-    warnings.push('ANGEL_ONE_API_KEY / CLIENT_CODE (Realtime Indian market feed falling back to simulated ticks / delayed quotes)');
+    warnings.push('ANGEL_ONE_API_KEY / CLIENT_CODE (Realtime Indian market feed falling back to delayed quotes)');
   }
   if (!process.env.FINNHUB_API_KEY) {
     warnings.push('FINNHUB_API_KEY (US stock trades will show Delayed badge)');

@@ -65,6 +65,7 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
   String? _authToken;
   Timer? _pollingTimer;
   bool _isFetching = false;
+  DateTime? _lastFetchAt;
   Map<String, dynamic>? _activeChartSubscription;
   void Function()? _onChartReconnect;
   final List<void Function(Map<String, dynamic>)> _chartTickListeners = [];
@@ -78,6 +79,7 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
     'HDFCBANK',
     'INFY',
     'NIFTY 50',
+    'BANKNIFTY',
     'SENSEX',
     'GOLD 1KG',
     'SILVER 30KG',
@@ -85,8 +87,15 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
     'AAPL',
     'NVDA',
     'MSFT',
+    'TSLA',
   ];
+
+  /// The server streams at most 300 symbols per connection.
+  static const int _maxTrackedSymbols = 250;
+  static const Duration _offlinePollInterval = Duration(seconds: 5);
+  static const Duration _connectedPollInterval = Duration(seconds: 30);
   final Set<String> _trackedSymbols = {..._defaultTrackedSymbols};
+  final Set<String> _pinnedSymbols = {};
 
   LiveQuotesNotifier({required this.apiClient}) : super({}) {
     final bool isTest =
@@ -203,24 +212,67 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
   }
 
   /// Subscribe to instruments opened by the user, including searched symbols.
-  void trackSymbol(String symbol) {
-    final normalized = symbol.trim().toUpperCase();
-    if (normalized.isEmpty || !_trackedSymbols.add(normalized)) return;
+  void trackSymbol(String symbol) => trackSymbols([symbol]);
+
+  /// Subscribe to several instruments at once (visible rows, holdings).
+  void trackSymbols(Iterable<String> symbols) {
+    final added = <String>[];
+    for (final symbol in symbols) {
+      final normalized = symbol.trim().toUpperCase();
+      if (normalized.isNotEmpty && _trackedSymbols.add(normalized)) {
+        added.add(normalized);
+      }
+    }
+    if (added.isEmpty) return;
+
+    // Drop the oldest browsed symbols so long scrolling stays within the limit.
+    final evicted = <String>[];
+    if (_trackedSymbols.length > _maxTrackedSymbols) {
+      final activeChart = _activeChartSubscription?['symbol']?.toString().toUpperCase();
+      evicted.addAll(_trackedSymbols
+          .where((s) =>
+              !_defaultTrackedSymbols.contains(s) &&
+              !_pinnedSymbols.contains(s) &&
+              !added.contains(s) &&
+              s != activeChart)
+          .take(_trackedSymbols.length - _maxTrackedSymbols));
+      _trackedSymbols.removeAll(evicted);
+    }
+
     final bool isTest =
         !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
     if (isTest) return;
     if (_socket?.connected == true) {
-      _socket?.emit('join_ticker', {'symbols': [normalized]});
+      if (evicted.isNotEmpty) {
+        _socket?.emit('leave_ticker', {'symbols': evicted});
+      }
+      // The server answers a join with the latest quote it holds.
+      _socket?.emit('join_ticker', {'symbols': added});
+    } else {
+      _fetchLiveQuotes();
     }
-    _fetchLiveQuotes();
+  }
+
+  /// Track symbols that must never be dropped, such as the user's holdings.
+  void pinSymbols(Iterable<String> symbols) {
+    final normalized = symbols.map((s) => s.trim().toUpperCase()).toSet();
+    _pinnedSymbols
+      ..clear()
+      ..addAll(normalized);
+    trackSymbols(normalized);
   }
 
   void _startPollingFallback() {
     // Initial fetch immediately
     _fetchLiveQuotes();
 
-    // 1-second interval ensures tick-by-tick real-time sync with TradingView
-    _pollingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+    // The socket delivers every price change. HTTP only fills in while it is
+    // down, plus an occasional safety refresh while it is up.
+    _pollingTimer = Timer.periodic(_offlinePollInterval, (_) {
+      final last = _lastFetchAt;
+      final isFresh = last != null &&
+          DateTime.now().difference(last) < _connectedPollInterval;
+      if (_socket?.connected == true && isFresh) return;
       _fetchLiveQuotes();
     });
   }
@@ -250,26 +302,27 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
             }
           }
           state = updated;
+          _lastFetchAt = DateTime.now();
 
           // Keep live candle formation active even on HTTP fallback / during socket reconnect
-          if (_activeChartSubscription != null && _chartTickListeners.isNotEmpty) {
+          if (_socket?.connected != true &&
+              _activeChartSubscription != null &&
+              _chartTickListeners.isNotEmpty) {
             final activeSym = _activeChartSubscription!['symbol'];
             final activeInterval = _activeChartSubscription!['interval'];
             if (activeSym != null) {
-              final activeQuote = updated[activeSym];
+              final activeQuote = updated[activeSym.toString().toUpperCase()];
               if (activeQuote != null && activeQuote.price > 0) {
-                final intervalSec = _intervalToSeconds(activeInterval);
-                final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-                final bucketTime = (nowSec ~/ intervalSec) * intervalSec;
-                final tickPayload = {
+                // Price-only tick: the quote's high/low cover the whole day, so
+                // they must not be drawn as this candle's wicks. The trade's own
+                // time keeps a closed market from growing new candles.
+                final tickPayload = <String, dynamic>{
                   'symbol': activeSym,
                   'interval': activeInterval,
-                  'time': bucketTime,
-                  'open': activeQuote.price,
-                  'high': activeQuote.high > 0 ? activeQuote.high : activeQuote.price,
-                  'low': activeQuote.low > 0 ? activeQuote.low : activeQuote.price,
+                  'time': activeQuote.timestamp.millisecondsSinceEpoch ~/ 1000,
                   'close': activeQuote.price,
-                  'delayed': activeQuote.status == 'DELAYED',
+                  'aligned': false,
+                  'delayed': activeQuote.status != 'LIVE',
                 };
                 for (final listener in List.of(_chartTickListeners)) {
                   listener(tickPayload);
@@ -280,32 +333,10 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
         }
       }
     } catch (_) {
-      // Transient error, next second tick will retry
+      // Transient error, the next poll will retry
     } finally {
       _isFetching = false;
     }
-  }
-
-  int _intervalToSeconds(dynamic interval) {
-    if (interval == null) return 900;
-    final str = interval.toString().toLowerCase();
-    if (str.endsWith('m') && !str.endsWith('mo')) {
-      final m = int.tryParse(str.replaceAll('m', '')) ?? 15;
-      return m * 60;
-    }
-    if (str.endsWith('h')) {
-      final h = int.tryParse(str.replaceAll('h', '')) ?? 1;
-      return h * 3600;
-    }
-    if (str.endsWith('d')) {
-      final d = int.tryParse(str.replaceAll('d', '')) ?? 1;
-      return d * 86400;
-    }
-    if (str.endsWith('w')) {
-      final w = int.tryParse(str.replaceAll('w', '')) ?? 1;
-      return w * 604800;
-    }
-    return 900;
   }
 
   void _updateQuote(LiveQuote quote) {

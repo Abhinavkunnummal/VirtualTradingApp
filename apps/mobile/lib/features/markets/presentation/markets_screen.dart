@@ -390,6 +390,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
         itemBuilder: (context, index) {
           final item = instruments[index];
           final currency = item.currency == 'USD' || item.category == 'US' || item.category == 'CRYPTO' ? '\$' : '₹';
+          _trackWhenIdle(item.symbol);
           final live = ref.watch(liveQuoteForSymbolProvider(item.symbol));
           final displayPrice = (live != null && live.price > 0) ? live.price : item.price;
           final displayChange = live != null ? live.change : item.change;
@@ -426,6 +427,21 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
         },
       ),
     );
+  }
+
+  final Set<String> _pendingTrack = {};
+
+  /// Streams rows as they scroll into view, one batch per frame. Providers may
+  /// not be modified during build, hence the post-frame callback.
+  void _trackWhenIdle(String symbol) {
+    if (_pendingTrack.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final symbols = _pendingTrack.toList();
+        _pendingTrack.clear();
+        if (mounted) ref.read(liveQuotesProvider.notifier).trackSymbols(symbols);
+      });
+    }
+    _pendingTrack.add(symbol);
   }
 
   Widget _buildLiveNewsView(BuildContext context) {

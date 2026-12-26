@@ -36,16 +36,22 @@ class InstrumentPriceColumn extends StatelessWidget {
 
     // Consistent formatting: 4 decimals for sub-$1 crypto, 2 decimals for all others
     final bool use4Decimals = isCrypto && price > 0 && price < 1.0;
-    final String priceStr = '$currency${price.toStringAsFixed(use4Decimals ? 4 : 2)}';
+    // No price yet: show a dash rather than a made-up or zero value.
+    final bool hasPrice = price > 0;
+    final String priceStr = hasPrice
+        ? '$currency${price.toStringAsFixed(use4Decimals ? 4 : 2)}'
+        : '—';
 
     // Format change and change percent
     final String sign = isPos ? '+' : (isNeg ? '-' : '');
     final String changeNominalStr = '$sign$currency${change.abs().toStringAsFixed(2)}';
     final String changePercentStr = '$sign${changePercent.abs().toStringAsFixed(2)}%';
 
-    final String secondaryLine = showChangeNominal
-        ? '$changeNominalStr ($changePercentStr)'
-        : changePercentStr;
+    final String secondaryLine = !hasPrice
+        ? '—'
+        : (showChangeNominal
+            ? '$changeNominalStr ($changePercentStr)'
+            : changePercentStr);
 
     return ConstrainedBox(
       constraints: BoxConstraints(minWidth: minWidth ?? 78.0),

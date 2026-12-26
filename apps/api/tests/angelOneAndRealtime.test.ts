@@ -44,31 +44,77 @@ describe('Angel One SmartAPI Provider & Real-Time Data Suite', () => {
       expect(jioToken?.token).toBe('18143');
 
       const knrToken = AngelOneService.resolveToken('KNRCON');
-      expect(knrToken?.token).toBe('14574');
+      expect(knrToken?.token).toBe('15283');
     });
 
     it('should resolve Indian index tokens correctly', () => {
       const nifty = AngelOneService.resolveToken('NIFTY 50');
-      expect(nifty?.token).toBe('26000');
+      expect(nifty?.token).toBe('99926000');
       expect(nifty?.exchange).toBe('NSE');
 
       const bankNifty = AngelOneService.resolveToken('BANKNIFTY');
-      expect(bankNifty?.token).toBe('26009');
+      expect(bankNifty?.token).toBe('99926009');
 
       const sensex = AngelOneService.resolveToken('SENSEX');
-      expect(sensex?.token).toBe('1');
+      expect(sensex?.token).toBe('99919000');
       expect(sensex?.exchange).toBe('BSE');
     });
 
-    it('should resolve MCX commodity tokens', () => {
-      const gold = AngelOneService.resolveToken('GOLD');
-      expect(gold?.token).toBe('248740');
-      expect(gold?.exchange).toBe('MCX');
-      expect(gold?.exchType).toBe(5);
+    it('should never resolve an ETF or stock to an index token by substring', () => {
+      expect(AngelOneService.resolveToken('NIFTYBEES')).toBeNull();
+      expect(AngelOneService.resolveToken('NIFTY IT')).toBeNull();
+    });
 
-      const crude = AngelOneService.resolveToken('CRUDEOIL');
-      expect(crude?.token).toBe('249580');
-      expect(crude?.exchange).toBe('MCX');
+    it('should resolve MCX commodities to the nearest unexpired future', () => {
+      const future = (token: string, expiry: string) => ({
+        token, symbol: `GOLD${expiry}FUT`, name: 'GOLD', expiry, exch_seg: 'MCX', instrumenttype: 'FUTCOM',
+      });
+      const records = [future('3', '05APR2027'), future('1', '05DEC2026'), future('2', '05FEB2027')];
+      AngelOneService.ingestScrips(records, Date.UTC(2026, 11, 26));
+
+      expect(AngelOneService.resolveToken('GOLD')).toEqual({ token: '2', exchange: 'MCX', exchType: 5 });
+      expect(AngelOneService.resolveToken('GOLD 1KG')?.token).toBe('2');
+    });
+
+    it('should prefer NSE for a dual-listed symbol and honour an explicit exchange', () => {
+      AngelOneService.ingestScrips([
+        { token: '532555', symbol: 'NTPC', name: 'NTPC', exch_seg: 'BSE', instrumenttype: '' },
+        { token: '11630', symbol: 'NTPC-EQ', name: 'NTPC', exch_seg: 'NSE', instrumenttype: '' },
+      ]);
+      expect(AngelOneService.resolveToken('NTPC')?.token).toBe('11630');
+      expect(AngelOneService.resolveToken('BSE:NTPC')?.token).toBe('532555');
+    });
+  });
+
+  describe('SmartStream binary decoding', () => {
+    it('should decode an ArrayBuffer quote frame and notify every symbol sharing the token', () => {
+      const frame = Buffer.alloc(123);
+      frame.writeUInt8(2, 0);
+      frame.writeUInt8(1, 1);
+      frame.write('2885', 2);
+      frame.writeBigInt64LE(BigInt(1798106400000), 35);
+      frame.writeBigInt64LE(122880n, 43);
+      frame.writeBigInt64LE(9095754n, 67);
+      frame.writeBigInt64LE(123000n, 91);
+      frame.writeBigInt64LE(123560n, 99);
+      frame.writeBigInt64LE(122300n, 107);
+      frame.writeBigInt64LE(123500n, 115);
+
+      const ticks: any[] = [];
+      const listener = (t: any) => ticks.push(t);
+      AngelOneService.addTickListener(listener);
+      AngelOneService.subscribe('RELIANCE', 'room:decode');
+      AngelOneService.handleMessage(frame.buffer.slice(frame.byteOffset, frame.byteOffset + 123));
+      AngelOneService.removeTickListener(listener);
+      AngelOneService.unsubscribe('RELIANCE', 'room:decode');
+
+      expect(ticks).toEqual([{
+        token: '2885', symbol: 'RELIANCE', exchange: 'NSE', price: 1228.8, volume: 9095754,
+        timestamp: 1798106400, open: 1230, high: 1235.6, low: 1223, prevClose: 1235,
+      }]);
+      expect(RealtimeMarketService.peekQuote('RELIANCE')).toMatchObject({
+        price: 1228.8, change: -6.2, status: 'LIVE',
+      });
     });
   });
 

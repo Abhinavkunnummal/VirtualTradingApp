@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { config } from '../../config';
 import {
   MarketQuote,
@@ -13,6 +14,18 @@ import { TechnicalIndicatorService } from './indicators';
 import { HistoricalCandle } from '../../models/HistoricalCandle';
 import { InstrumentMasterService } from './instrumentMaster.service';
 import { AngelOneService } from './angelOne.service';
+import { clampToSession } from './marketSession';
+import {
+  binanceGet,
+  getBinanceTicker,
+  getFinnhubQuote,
+  getMcxFactor,
+  getNavHistory,
+  getYahooChart,
+  getYahooQuote,
+  roundChange,
+  roundPrice,
+} from './quoteProviders';
 
 interface CacheEntry<T> {
   data: T;
@@ -36,7 +49,7 @@ export const SYMBOL_MAPPINGS: Record<string, SymbolMeta> = {
   'INFY': { yf: 'INFY.NS', category: 'EQUITY', exchange: 'NSE', name: 'Infosys Limited' },
   'ICICIBANK': { yf: 'ICICIBANK.NS', category: 'EQUITY', exchange: 'NSE', name: 'ICICI Bank Ltd.' },
   'SBIN': { yf: 'SBIN.NS', category: 'EQUITY', exchange: 'NSE', name: 'State Bank of India' },
-  'TATAMOTORS': { yf: 'TATAMOTORS.NS', category: 'EQUITY', exchange: 'NSE', name: 'Tata Motors Limited' },
+  'TATAMOTORS': { yf: 'TMPV.NS', category: 'EQUITY', exchange: 'NSE', name: 'Tata Motors Limited' },
   'BAJFINANCE': { yf: 'BAJFINANCE.NS', category: 'EQUITY', exchange: 'NSE', name: 'Bajaj Finance Limited' },
   'BHARTIARTL': { yf: 'BHARTIARTL.NS', category: 'EQUITY', exchange: 'NSE', name: 'Bharti Airtel Limited' },
   'ITC': { yf: 'ITC.NS', category: 'EQUITY', exchange: 'NSE', name: 'ITC Limited' },
@@ -49,7 +62,7 @@ export const SYMBOL_MAPPINGS: Record<string, SymbolMeta> = {
   'TITAN': { yf: 'TITAN.NS', category: 'EQUITY', exchange: 'NSE', name: 'Titan Company Limited' },
   'TATASTEEL': { yf: 'TATASTEEL.NS', category: 'EQUITY', exchange: 'NSE', name: 'Tata Steel Limited' },
   'AXISBANK': { yf: 'AXISBANK.NS', category: 'EQUITY', exchange: 'NSE', name: 'Axis Bank Limited' },
-  'ZOMATO': { yf: 'ZOMATO.NS', category: 'EQUITY', exchange: 'NSE', name: 'Zomato Limited' },
+  'ZOMATO': { yf: 'ETERNAL.NS', category: 'EQUITY', exchange: 'NSE', name: 'Zomato Limited' },
   'JIOFIN': { yf: 'JIOFIN.NS', category: 'EQUITY', exchange: 'NSE', name: 'Jio Financial Services' },
   'YESBANK': { yf: 'YESBANK.NS', category: 'EQUITY', exchange: 'NSE', name: 'Yes Bank Limited' },
   'IDEA': { yf: 'IDEA.NS', category: 'EQUITY', exchange: 'NSE', name: 'Vodafone Idea Limited (Vi)' },
@@ -68,6 +81,11 @@ export const SYMBOL_MAPPINGS: Record<string, SymbolMeta> = {
   'BANKNIFTY': { yf: '^NSEBANK', category: 'INDEX', exchange: 'NSE', name: 'Nifty Bank Index' },
   'FINNIFTY': { yf: 'NIFTY_FIN_SERVICE.NS', category: 'INDEX', exchange: 'NSE', name: 'Nifty Financial Services' },
   'SENSEX': { yf: '^BSESN', category: 'INDEX', exchange: 'BSE', name: 'BSE Sensex Index' },
+
+  'MIDCPNIFTY': { yf: 'NIFTY_MID_SELECT.NS', category: 'INDEX', exchange: 'NSE', name: 'Nifty Midcap Select Index' },
+  'BANKEX': { yf: 'BSE-BANK.BO', category: 'INDEX', exchange: 'BSE', name: 'BSE Bankex Index' },
+  'BSE': { yf: 'BSE.NS', category: 'EQUITY', exchange: 'NSE', name: 'BSE Limited' },
+  'CDSL': { yf: 'CDSL.NS', category: 'EQUITY', exchange: 'NSE', name: 'Central Depository Services Ltd.' },
 
   // Indian ETFs
   'NIFTYBEES': { yf: 'NIFTYBEES.NS', category: 'ETF', exchange: 'NSE', name: 'Nippon India ETF Nifty 50 BeES' },
@@ -96,9 +114,9 @@ export const SYMBOL_MAPPINGS: Record<string, SymbolMeta> = {
 
   // Indian Mutual Funds (AMFI Daily NAV Master)
   'AXIS_BLUECHIP': { yf: '120465.MF', category: 'MUTUAL_FUND', exchange: 'AMFI', name: 'Axis Bluechip Fund - Direct Plan' },
-  'HDFC_TOP100': { yf: '101206.MF', category: 'MUTUAL_FUND', exchange: 'AMFI', name: 'HDFC Top 100 Fund - Growth Option' },
-  'NIPPON_SMALLCAP': { yf: '118989.MF', category: 'MUTUAL_FUND', exchange: 'AMFI', name: 'Nippon India Small Cap Fund' },
-  'SBI_CONTRA': { yf: '100377.MF', category: 'MUTUAL_FUND', exchange: 'AMFI', name: 'SBI Contra Fund - Regular Plan' },
+  'HDFC_TOP100': { yf: '102000.MF', category: 'MUTUAL_FUND', exchange: 'AMFI', name: 'HDFC Top 100 Fund - Growth Option' },
+  'NIPPON_SMALLCAP': { yf: '113177.MF', category: 'MUTUAL_FUND', exchange: 'AMFI', name: 'Nippon India Small Cap Fund' },
+  'SBI_CONTRA': { yf: '102414.MF', category: 'MUTUAL_FUND', exchange: 'AMFI', name: 'SBI Contra Fund - Regular Plan' },
 
   // Crypto 24/7
   'BTC/USDT': { yf: 'BTC-USD', twelve: 'BTC/USD', finnhub: 'BINANCE:BTCUSDT', category: 'CRYPTO', exchange: 'CRYPTO', name: 'Bitcoin 24/7' },
@@ -138,11 +156,38 @@ export const SYMBOL_MAPPINGS: Record<string, SymbolMeta> = {
   'SPY': { yf: 'SPY', twelve: 'SPY', finnhub: 'SPY', category: 'INDEX', exchange: 'US', name: 'SPDR S&P 500 ETF' },
 };
 
-export class RealtimeMarketService {
-  private static quoteCache = new Map<string, CacheEntry<MarketQuote>>();
-  private static candleCache = new Map<string, CacheEntry<HistoricalDataResult>>();
+/** A real-time trade print pushed by a streaming provider. */
+export interface LiveTick {
+  symbol: string;
+  price: number;
+  timestamp: number; // unix seconds
+  open?: number;
+  high?: number;
+  low?: number;
+  prevClose?: number;
+  dayVolume?: number;
+}
 
-  private static readonly TTL_QUOTE = 1000; // 1 second for live real-time tickers
+const INTERVAL_SECONDS: Record<string, number> = {
+  '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400,
+  '1d': 86400, '1w': 604800, '1mo': 2592000, '1M': 2592000,
+};
+
+const CRYPTO_PAIR = /^[A-Z0-9]+[-_]?(USDT|BUSD)$|^(BTC|ETH|SOL|DOGE|BNB|XRP)[-_]?USD$/;
+
+export class RealtimeMarketService {
+  private static quoteCache = new Map<string, CacheEntry<MarketQuote> & { fetchedAt: number }>();
+  private static candleCache = new Map<string, CacheEntry<HistoricalDataResult>>();
+  private static inflightQuotes = new Map<string, Promise<MarketQuote | null>>();
+  /** Symbols whose providers all failed recently, to avoid hammering upstream. */
+  private static retryAfter = new Map<string, number>();
+
+  private static readonly TTL_CRYPTO = 800; // below the 1s broadcast cycle
+  private static readonly TTL_ANGEL = 2000;
+  private static readonly TTL_YAHOO = 5000;
+  private static readonly TTL_FINNHUB = 10 * 1000; // free tier allows 60 calls a minute
+  private static readonly TTL_NAV = 10 * 60 * 1000;
+  private static readonly RETRY_DELAY = 15 * 1000;
   private static readonly TTL_CANDLES_INTRADAY = 15 * 1000; // 15 seconds
   private static readonly TTL_CANDLES_DAILY = 5 * 60 * 1000; // 5 minutes
 
@@ -157,16 +202,10 @@ export class RealtimeMarketService {
     // 1. Direct match in SYMBOL_MAPPINGS
     const directMeta = SYMBOL_MAPPINGS[upper];
 
-    // Check if it's a crypto symbol
-    const isCrypto =
-      (directMeta && directMeta.category === 'CRYPTO') ||
-      upper.includes('/') ||
-      upper.includes('BTC') ||
-      upper.includes('ETH') ||
-      upper.includes('SOL') ||
-      upper.includes('DOGE') ||
-      upper.includes('BNB') ||
-      upper.includes('XRP');
+    // Match whole pairs only: substring checks would turn stocks such as SOLARINDS into coins
+    const isCrypto = directMeta
+      ? directMeta.category === 'CRYPTO'
+      : upper.includes('/') || CRYPTO_PAIR.test(upper);
 
     if (isCrypto) {
       // Normalize to standard pair format: {COIN}/USDT
@@ -189,8 +228,8 @@ export class RealtimeMarketService {
     if (upper === 'FINNIFTY' || upper === 'FIN NIFTY') return 'FINNIFTY';
 
     // 4. Commodities
-    if (upper === 'GC=F' || upper === 'GOLD') return 'GOLD 1KG';
-    if (upper === 'SI=F' || upper === 'SILVER') return 'SILVER 30KG';
+    if (upper === 'GC=F') return 'GOLD 1KG';
+    if (upper === 'SI=F') return 'SILVER 30KG';
     if (upper === 'CL=F' || upper === 'CRUDE') return 'CRUDEOIL';
     if (upper === 'NG=F' || upper === 'NATURAL GAS') return 'NATURALGAS';
 
@@ -267,7 +306,7 @@ export class RealtimeMarketService {
     }
 
     // Generic fallback for any user searched ticker
-    const isCrypto = upper.includes('/') || upper.includes('BTC') || upper.includes('ETH') || upper.includes('SOL') || upper.includes('DOGE') || upper.includes('BNB');
+    const isCrypto = upper.includes('/') || CRYPTO_PAIR.test(upper);
     const isIndian = upper.endsWith('.NS') || upper.endsWith('.BO');
     if (isCrypto) {
       let bSym = upper.replace('/', '').replace('-', '');
@@ -292,578 +331,488 @@ export class RealtimeMarketService {
   }
 
   /**
-   * Fetch Live Real-Time Quote from Binance, Finnhub, Twelve Data, or Yahoo Finance
+   * Latest quote from the best available source: Binance (crypto), Angel One (India),
+   * Finnhub (US), AMFI (funds), then Yahoo Finance. If every source fails, the last real
+   * price is returned as DELAYED; simulated data is used only when no real price was ever seen.
    */
-  public static async getLiveQuote(symbol: string): Promise<MarketQuote | null> {
+  public static async getLiveQuote(symbol: string, maxAgeMs = 0): Promise<MarketQuote | null> {
     const key = symbol.toUpperCase().trim();
     const cached = this.quoteCache.get(key);
-    if (cached && Date.now() < cached.expiresAt) {
+    if (cached && (Date.now() < cached.expiresAt || Date.now() - cached.fetchedAt < maxAgeMs)) {
       return cached.data;
     }
 
-    try {
-      await InstrumentMasterService.getInstrumentAsync(key);
-    } catch {
-      // Non-fatal
-    }
+    const inflight = this.inflightQuotes.get(key);
+    if (inflight) return inflight;
 
-    try {
-      await InstrumentMasterService.getInstrumentAsync(key);
-    } catch {
-      // Non-fatal
-    }
+    const request = this.refreshQuote(key).finally(() => this.inflightQuotes.delete(key));
+    this.inflightQuotes.set(key, request);
+    return request;
+  }
 
+  /** Quotes for many symbols at once; upstream calls are batched. */
+  public static async getLiveQuotes(symbols: string[], maxAgeMs = 0): Promise<Map<string, MarketQuote>> {
+    const unique = Array.from(new Set(symbols.map((s) => s.toUpperCase().trim()).filter(Boolean)));
+    const quotes = await Promise.all(unique.map((s) => this.getLiveQuote(s, maxAgeMs).catch(() => null)));
+    const result = new Map<string, MarketQuote>();
+    quotes.forEach((q, i) => {
+      if (q) result.set(unique[i], q);
+    });
+    return result;
+  }
+
+  /** Real market price for valuing a position, or null when only simulated data exists. */
+  public static async getRealPrice(symbol: string): Promise<number | null> {
+    const quote = await this.getLiveQuote(symbol).catch(() => null);
+    return quote && quote.status !== 'SIMULATED' && quote.price > 0 ? quote.price : null;
+  }
+
+  /** Most recent real quote already in memory, without touching the network. */
+  public static peekQuote(symbol: string): MarketQuote | undefined {
+    return this.quoteCache.get(symbol.toUpperCase().trim())?.data;
+  }
+
+  /** Applies a streamed trade to the cached quote so every consumer sees the same price. */
+  public static applyTick(tick: LiveTick): MarketQuote | null {
+    const key = tick.symbol.toUpperCase().trim();
+    const base = this.quoteCache.get(key)?.data;
+    const prevClose = tick.prevClose || (base ? base.price - base.change : 0);
+    if (!(tick.price > 0) || !(prevClose > 0)) return null;
     const mapping = this.getMapping(key);
+    const change = tick.price - prevClose;
+    const price = roundPrice(tick.price);
+    const quote = this.buildQuote(key, mapping, {
+      price,
+      change,
+      changePercent: (change / prevClose) * 100,
+      open: tick.open || base?.open || price,
+      high: Math.max(tick.high || base?.high || price, price),
+      low: Math.min(tick.low || base?.low || price, price),
+      volume: tick.dayVolume || base?.volume || 0,
+      currency: mapping.exchange === 'US' ? 'USD' : 'INR',
+      status: 'LIVE',
+      timestamp: tick.timestamp,
+    });
+    this.storeQuote(key, quote, 5000);
+    return quote;
+  }
 
-    // 1. Direct Binance Public Spot Feed for 24/7 Crypto (Exact TradingView tick-for-tick price)
+  private static storeQuote(key: string, quote: MarketQuote, ttl: number): void {
+    const now = Date.now();
+    this.retryAfter.delete(key);
+    this.quoteCache.set(key, { data: quote, expiresAt: now + ttl, fetchedAt: now });
+  }
+
+  private static buildQuote(
+    key: string,
+    mapping: SymbolMeta,
+    q: {
+      price: number; change: number; changePercent: number; open: number; high: number; low: number;
+      volume: number; currency: string; status: MarketQuote['status']; timestamp: number;
+      bid?: number; ask?: number; name?: string;
+    }
+  ): MarketQuote {
+    const price = roundPrice(q.price);
+    return {
+      symbol: key,
+      name: q.name || mapping.name,
+      exchange: mapping.exchange,
+      category: mapping.category,
+      price,
+      change: roundChange(q.change, price),
+      changePercent: Number(q.changePercent.toFixed(2)),
+      open: roundPrice(q.open),
+      high: roundPrice(q.high),
+      low: roundPrice(q.low),
+      close: price,
+      volume: Number(q.volume.toFixed(2)),
+      bid: roundPrice(q.bid || price * 0.9998),
+      ask: roundPrice(q.ask || price * 1.0002),
+      currency: q.currency,
+      status: q.status,
+      timestamp: new Date(q.timestamp * 1000).toISOString(),
+    };
+  }
+
+  private static async refreshQuote(key: string): Promise<MarketQuote | null> {
+    if (Date.now() >= (this.retryAfter.get(key) || 0)) {
+      await InstrumentMasterService.getInstrumentAsync(key).catch(() => undefined);
+      const mapping = this.getMapping(key);
+
+      for (const source of this.quoteSources(key, mapping)) {
+        const result = await source().catch(() => null);
+        if (result) {
+          this.storeQuote(key, result.quote, result.ttl);
+          return result.quote;
+        }
+      }
+      this.retryAfter.set(key, Date.now() + this.RETRY_DELAY);
+    }
+
+    const lastReal = this.quoteCache.get(key)?.data;
+    if (lastReal) return { ...lastReal, status: 'DELAYED' };
+    return MarketDataService.getQuote(key);
+  }
+
+  /** Provider chain for an instrument, best source first. */
+  private static quoteSources(
+    key: string,
+    mapping: SymbolMeta
+  ): Array<() => Promise<{ quote: MarketQuote; ttl: number } | null>> {
+    const nowSec = () => Math.floor(Date.now() / 1000);
+
+    if (mapping.exchange === 'AMFI') {
+      return [async () => {
+        const history = await getNavHistory(this.schemeCode(mapping));
+        const last = history[history.length - 1];
+        if (!last) return null;
+        const prev = history[history.length - 2]?.nav ?? last.nav;
+        const change = last.nav - prev;
+        return {
+          ttl: this.TTL_NAV,
+          quote: this.buildQuote(key, mapping, {
+            price: last.nav, change, changePercent: (change / prev) * 100,
+            open: last.nav, high: last.nav, low: last.nav, volume: 0,
+            bid: last.nav, ask: last.nav, // funds transact at NAV, there is no spread
+            currency: 'INR', status: 'DELAYED', timestamp: last.timestamp,
+          }),
+        };
+      }];
+    }
+
+    const sources: Array<() => Promise<{ quote: MarketQuote; ttl: number } | null>> = [];
+
     if (mapping.category === 'CRYPTO') {
-      try {
-        let binanceSymbol = key.replace('/', '').replace('-', '').toUpperCase();
-        if (!binanceSymbol.endsWith('USDT') && !binanceSymbol.endsWith('USD') && !binanceSymbol.endsWith('BUSD')) {
-          binanceSymbol = `${binanceSymbol}USDT`;
-        }
-        const url = `https://api.binance.com/api/v3/ticker/24hr?symbol=${binanceSymbol}`;
-        const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
-        if (res.ok) {
-          const data = (await res.json()) as Record<string, any>;
-          if (data && data.lastPrice) {
-            const price = parseFloat(parseFloat(data.lastPrice).toFixed(2));
-            const change = parseFloat(parseFloat(data.priceChange || '0').toFixed(2));
-            const changePercent = parseFloat(parseFloat(data.priceChangePercent || '0').toFixed(2));
-            const quote: MarketQuote = {
-              symbol: key,
-              name: mapping.name,
-              exchange: mapping.exchange,
-              category: mapping.category,
-              price,
-              change,
-              changePercent,
-              open: parseFloat(parseFloat(data.openPrice || `${price}`).toFixed(2)),
-              high: parseFloat(parseFloat(data.highPrice || `${price}`).toFixed(2)),
-              low: parseFloat(parseFloat(data.lowPrice || `${price}`).toFixed(2)),
-              close: price,
-              volume: parseFloat(parseFloat(data.volume || '1000').toFixed(2)),
-              bid: parseFloat(parseFloat(data.bidPrice || `${price * 0.9999}`).toFixed(2)),
-              ask: parseFloat(parseFloat(data.askPrice || `${price * 1.0001}`).toFixed(2)),
-              currency: 'USD',
-              status: 'LIVE',
-              timestamp: new Date().toISOString(),
-            };
-            this.quoteCache.set(key, { data: quote, expiresAt: Date.now() + this.TTL_QUOTE });
-            return quote;
-          }
-        }
-      } catch {
-        // Fall through to Twelve Data / Yahoo Finance
-      }
-    }
-
-    // 1. Try Finnhub for US Equities if API key is present
-    if (mapping.exchange === 'US' && mapping.finnhub && config.finnhubApiKey) {
-      try {
-        const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(mapping.finnhub)}&token=${config.finnhubApiKey}`;
-        const res = await fetch(url, { signal: AbortSignal.timeout(3500) });
-        if (res.ok) {
-          const data = (await res.json()) as Record<string, any>;
-          if (data && typeof data.c === 'number' && data.c > 0) {
-            const price = parseFloat(data.c.toFixed(2));
-            const change = parseFloat((data.d ?? 0).toFixed(2));
-            const changePercent = parseFloat((data.dp ?? 0).toFixed(2));
-            const quote: MarketQuote = {
-              symbol: key,
-              name: mapping.name,
-              exchange: mapping.exchange,
-              category: mapping.category,
-              price,
-              change,
-              changePercent,
-              open: parseFloat((data.o ?? price).toFixed(2)),
-              high: parseFloat((data.h ?? price).toFixed(2)),
-              low: parseFloat((data.l ?? price).toFixed(2)),
-              close: price,
-              volume: 1500000,
-              bid: parseFloat((price * 0.9998).toFixed(2)),
-              ask: parseFloat((price * 1.0002).toFixed(2)),
-              currency: 'USD',
-              status: 'LIVE',
-              timestamp: new Date().toISOString(),
-            };
-            this.quoteCache.set(key, { data: quote, expiresAt: Date.now() + this.TTL_QUOTE });
-            return quote;
-          }
-        }
-      } catch {
-        // Fall through to Twelve Data / Yahoo Finance
-      }
-    }
-
-    // 2. Try Twelve Data for Crypto if key is present
-    if (mapping.category === 'CRYPTO' && mapping.twelve && config.twelveDataApiKey) {
-      try {
-        const url = `https://api.twelvedata.com/quote?symbol=${encodeURIComponent(mapping.twelve)}&apikey=${config.twelveDataApiKey}`;
-        const res = await fetch(url, { signal: AbortSignal.timeout(3500) });
-        if (res.ok) {
-          const data = (await res.json()) as Record<string, any>;
-          if (data && data.close) {
-            const price = parseFloat(parseFloat(data.close).toFixed(2));
-            const change = parseFloat(parseFloat(data.change || '0').toFixed(2));
-            const changePercent = parseFloat(parseFloat(data.percent_change || '0').toFixed(2));
-            const quote: MarketQuote = {
-              symbol: key,
-              name: mapping.name,
-              exchange: mapping.exchange,
-              category: mapping.category,
-              price,
-              change,
-              changePercent,
-              open: parseFloat(parseFloat(data.open || `${price}`).toFixed(2)),
-              high: parseFloat(parseFloat(data.high || `${price}`).toFixed(2)),
-              low: parseFloat(parseFloat(data.low || `${price}`).toFixed(2)),
-              close: price,
-              volume: parseFloat(data.volume || '25000'),
-              bid: parseFloat((price * 0.9999).toFixed(2)),
-              ask: parseFloat((price * 1.0001).toFixed(2)),
-              currency: 'USD',
-              status: 'LIVE',
-              timestamp: new Date().toISOString(),
-            };
-            this.quoteCache.set(key, { data: quote, expiresAt: Date.now() + this.TTL_QUOTE });
-            return quote;
-          }
-        }
-      } catch {
-        // Fall through to Yahoo Finance
-      }
-    }
-
-    // 3. Yahoo Finance Live Chart API (covers NSE, BSE, MCX, US, Crypto without rate limit)
-    try {
-      const yfUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(mapping.yf)}?interval=15m&range=1d`;
-      const res = await fetch(yfUrl, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-        signal: AbortSignal.timeout(4000),
+      sources.push(async () => {
+        const t = await getBinanceTicker(this.toBinancePair(key));
+        const price = Number(t?.lastPrice);
+        if (!(price > 0)) return null;
+        return {
+          ttl: this.TTL_CRYPTO,
+          quote: this.buildQuote(key, mapping, {
+            price, change: Number(t.priceChange), changePercent: Number(t.priceChangePercent),
+            open: Number(t.openPrice), high: Number(t.highPrice), low: Number(t.lowPrice),
+            volume: Number(t.volume), bid: Number(t.bidPrice), ask: Number(t.askPrice),
+            currency: 'USD', status: 'LIVE', timestamp: Math.floor(Number(t.closeTime) / 1000) || nowSec(),
+          }),
+        };
       });
-
-      if (res.ok) {
-        const json = (await res.json()) as Record<string, any>;
-        const result = json?.chart?.result?.[0];
-        if (result && result.meta) {
-          const meta = result.meta;
-          const price = parseFloat((meta.regularMarketPrice ?? meta.previousClose ?? 0).toFixed(2));
-          const prevClose = parseFloat((meta.previousClose ?? meta.chartPreviousClose ?? price).toFixed(2));
-          const change = parseFloat((price - prevClose).toFixed(2));
-          const changePercent = prevClose > 0 ? parseFloat(((change / prevClose) * 100).toFixed(2)) : 0;
-
-          const currency = meta.currency || (mapping.exchange === 'US' || mapping.category === 'CRYPTO' ? 'USD' : 'INR');
-          const quote: MarketQuote = {
-            symbol: key,
-            name: meta.longName || meta.shortName || mapping.name,
-            exchange: mapping.exchange,
-            category: mapping.category,
-            price,
-            change,
-            changePercent,
-            open: parseFloat((meta.regularMarketDayLow ?? price).toFixed(2)),
-            high: parseFloat((meta.regularMarketDayHigh ?? price).toFixed(2)),
-            low: parseFloat((meta.regularMarketDayLow ?? price).toFixed(2)),
-            close: price,
-            volume: meta.regularMarketVolume || 100000,
-            bid: parseFloat((price * 0.9998).toFixed(2)),
-            ask: parseFloat((price * 1.0002).toFixed(2)),
-            currency,
-            status: (mapping.category === 'CRYPTO' ||
-              ((mapping.exchange === 'NSE' || mapping.exchange === 'BSE' || mapping.exchange === 'MCX') && AngelOneService.isConnected()) ||
-              (mapping.exchange === 'US' && Boolean(config.finnhubApiKey)))
-              ? 'LIVE'
-              : 'DELAYED',
-            timestamp: new Date().toISOString(),
-          };
-          this.quoteCache.set(key, { data: quote, expiresAt: Date.now() + this.TTL_QUOTE });
-          return quote;
-        }
-      }
-    } catch {
-      // Non-fatal, fallback to local deterministic generator
     }
 
-    // 4. Safe fallback to local MarketDataService
-    const localFallback = MarketDataService.getQuote(key);
-    return localFallback;
+    if (this.isIndian(mapping) && AngelOneService.hasSession()) {
+      sources.push(async () => {
+        const q = await AngelOneService.getQuote(key);
+        if (!q) return null;
+        return {
+          ttl: this.TTL_ANGEL,
+          quote: this.buildQuote(key, mapping, { ...q, currency: 'INR', status: 'LIVE' }),
+        };
+      });
+    }
+
+    if (mapping.exchange === 'US' && config.finnhubApiKey) {
+      sources.push(async () => {
+        const q = await getFinnhubQuote(mapping.finnhub || mapping.yf);
+        if (!q) return null;
+        return {
+          ttl: this.TTL_FINNHUB,
+          quote: this.buildQuote(key, mapping, {
+            price: q.c, change: q.d ?? 0, changePercent: q.dp ?? 0,
+            open: q.o || q.c, high: q.h || q.c, low: q.l || q.c,
+            volume: this.quoteCache.get(key)?.data.volume || 0, // not provided by this endpoint
+            currency: 'USD', status: 'LIVE', timestamp: q.t || nowSec(),
+          }),
+        };
+      });
+    }
+
+    sources.push(async () => {
+      const q = await getYahooQuote(mapping.yf);
+      if (!q) return null;
+      // MCX contracts are priced off USD benchmarks and must be converted to INR units
+      const factor = mapping.exchange === 'MCX' ? await getMcxFactor(mapping.yf) : 1;
+      if (!factor) return null;
+      return {
+        ttl: this.TTL_YAHOO,
+        quote: this.buildQuote(key, mapping, {
+          ...q,
+          price: q.price * factor, change: q.change * factor,
+          open: q.open * factor, high: q.high * factor, low: q.low * factor,
+          currency: mapping.exchange === 'MCX' ? 'INR' : q.currency,
+          status: 'DELAYED',
+        }),
+      };
+    });
+
+    return sources;
+  }
+
+  private static isIndian(mapping: SymbolMeta): boolean {
+    return mapping.exchange === 'NSE' || mapping.exchange === 'BSE' || mapping.exchange === 'MCX';
+  }
+
+  private static schemeCode(mapping: SymbolMeta): string {
+    return mapping.yf.match(/\d+/)?.[0] ?? '';
+  }
+
+  private static toBinancePair(key: string): string {
+    const pair = key.replace(/[\/\-_]/g, '');
+    if (/(USDT|BUSD)$/.test(pair)) return pair;
+    return pair.endsWith('USD') ? `${pair}T` : `${pair}USDT`;
   }
 
   /**
-   * Fetch Live Real-Time Historical Candles from Binance, Angel One, Yahoo Finance, or Twelve Data
+   * Historical candles from Binance, Angel One, AMFI or Yahoo Finance. Falls back to candles
+   * previously stored in MongoDB, and only then to simulated data.
    */
   public static async getLiveCandles(
     symbol: string,
     interval: CandleInterval = '15m',
-    range: HistoryRange = '1D',
-    limit: number = 60,
+    range?: HistoryRange,
+    limit?: number,
     includeIndicators: boolean = true,
     from?: number,
     to?: number
   ): Promise<HistoricalDataResult | null> {
     const key = symbol.toUpperCase().trim();
-    const cacheKey = `${key}:${interval}:${range || 'custom'}:${limit}:${from || 0}:${to || 0}`;
+    const cacheKey = `${key}:${interval}:${range || 'custom'}:${limit || 0}:${from || 0}:${to || 0}`;
     const cached = this.candleCache.get(cacheKey);
-    const ttl = interval.includes('d') || interval.includes('w') || interval.includes('mo') || interval.includes('M')
-      ? this.TTL_CANDLES_DAILY
-      : this.TTL_CANDLES_INTRADAY;
+    if (cached && Date.now() < cached.expiresAt) return cached.data;
 
-    if (cached && Date.now() < cached.expiresAt) {
-      return cached.data;
-    }
-
-    try {
-      await InstrumentMasterService.getInstrumentAsync(key);
-    } catch {
-      // Non-fatal
-    }
-
+    await InstrumentMasterService.getInstrumentAsync(key).catch(() => undefined);
     const mapping = this.getMapping(key);
+    const seconds = INTERVAL_SECONDS[interval] || 900;
+    const now = Math.floor(Date.now() / 1000);
+    const end = to && to < now ? to : now;
+    const isCurrent = end > now - seconds;
+    const start = this.resolveStart(mapping, seconds, end, range, limit, from);
 
-    // 0. Direct Binance Spot Klines for 24/7 Crypto (with pagination up to 5000 candles)
-    if (mapping.category === 'CRYPTO') {
-      try {
-        let binanceSymbol = key.replace('/', '').replace('-', '').toUpperCase();
-        if (!binanceSymbol.endsWith('USDT') && !binanceSymbol.endsWith('USD') && !binanceSymbol.endsWith('BUSD')) {
-          binanceSymbol = `${binanceSymbol}USDT`;
-        }
-        const binanceInterval = this.toBinanceInterval(interval);
-
-        let targetLimit = limit;
-        if (!targetLimit && range) {
-          const bounds = MarketDataService.getRangeBounds(range, Math.floor(Date.now() / 1000));
-          const secMap: Record<string, number> = {
-            '1m': 60,
-            '5m': 300,
-            '15m': 900,
-            '30m': 1800,
-            '1h': 3600,
-            '4h': 14400,
-            '1d': 86400,
-            '1w': 604800,
-            '1mo': 2592000,
-            '1M': 2592000,
-          };
-          const sec = secMap[interval] || 900;
-          targetLimit = Math.min(Math.ceil((bounds.to - bounds.from) / sec), 5000);
-        }
-        targetLimit = Math.min(Math.max(targetLimit || 120, 1), 5000);
-        let allCandles: Candle[] = [];
-        let currentEndTime = to ? to * 1000 : undefined;
-
-        while (targetLimit > 0) {
-          const fetchLimit = Math.min(targetLimit, 1000);
-          let klinesUrl = `https://api.binance.com/api/v3/klines?symbol=${binanceSymbol}&interval=${binanceInterval}&limit=${fetchLimit}`;
-          if (currentEndTime) {
-            klinesUrl += `&endTime=${currentEndTime}`;
-          }
-          if (from) {
-            klinesUrl += `&startTime=${from * 1000}`;
-          }
-          const res = await fetch(klinesUrl, { signal: AbortSignal.timeout(4000) });
-          if (!res.ok) break;
-          const rawKlines = (await res.json()) as any[];
-          if (!Array.isArray(rawKlines) || rawKlines.length === 0) break;
-
-          const parsedChunk: Candle[] = rawKlines.map((k) => ({
-            timestamp: Math.floor(Number(k[0]) / 1000),
-            open: parseFloat(parseFloat(k[1]).toFixed(2)),
-            high: parseFloat(parseFloat(k[2]).toFixed(2)),
-            low: parseFloat(parseFloat(k[3]).toFixed(2)),
-            close: parseFloat(parseFloat(k[4]).toFixed(2)),
-            volume: parseFloat(parseFloat(k[5]).toFixed(2)),
-          }));
-
-          allCandles = [...parsedChunk, ...allCandles];
-          targetLimit -= parsedChunk.length;
-
-          if (rawKlines.length < fetchLimit || (from && parsedChunk[0].timestamp <= from)) {
-            break;
-          }
-          currentEndTime = Number(rawKlines[0][0]) - 1;
-        }
-
-        if (allCandles.length > 0) {
-          const candleMap = new Map<number, Candle>();
-          for (const c of allCandles) {
-            candleMap.set(c.timestamp, c);
-          }
-          const candles = Array.from(candleMap.values()).sort((a, b) => a.timestamp - b.timestamp);
-
-          // Exact LTP synchronization with latest forming candle
-          const latestQuote = await this.getLiveQuote(key);
-          if (latestQuote && candles.length > 0) {
-            const last = candles[candles.length - 1];
-            last.close = latestQuote.price;
-            last.high = Math.max(last.high, latestQuote.price);
-            last.low = Math.min(last.low, latestQuote.price);
-          }
-
-          let indicators = undefined;
-          if (includeIndicators) {
-            indicators = TechnicalIndicatorService.calculateAll(candles);
-          }
-
-          const fromDate = new Date(candles[0].timestamp * 1000).toISOString().split('T')[0];
-          const toDate = new Date(candles[candles.length - 1].timestamp * 1000).toISOString().split('T')[0];
-
-          const resultPayload: HistoricalDataResult = {
-            symbol: key,
-            name: mapping.name,
-            exchange: mapping.exchange,
-            category: mapping.category,
-            currency: 'USD',
-            interval,
-            requestedRange: range,
-            actualRange: `${fromDate} to ${toDate}`,
-            from: candles[0].timestamp,
-            to: candles[candles.length - 1].timestamp,
-            count: candles.length,
-            status: 'LIVE',
-            provider: 'TradeVerse Real-Time Feed (Binance Spot Live)',
-            candles,
-            indicators,
-            latestQuote: latestQuote || undefined,
-          };
-
-          this.candleCache.set(cacheKey, { data: resultPayload, expiresAt: Date.now() + ttl });
-          this.persistCandlesAsync(key, interval, candles, mapping.exchange, 'BINANCE').catch(() => {});
-          return resultPayload;
-        }
-      } catch {
-        // Fall through to Yahoo Finance
-      }
-    }
-
-    // 1. Angel One SmartAPI for Indian Equities / Indices / MCX Commodities
-    if ((mapping.exchange === 'NSE' || mapping.exchange === 'BSE' || mapping.exchange === 'MCX') && AngelOneService.isConnected()) {
-      try {
-        const nowSec = Math.floor(Date.now() / 1000);
-        const targetTo = to || nowSec;
-        let targetFrom = from;
-        if (!targetFrom) {
-          const bounds = MarketDataService.getRangeBounds(range || '1D', targetTo);
-          targetFrom = bounds.from;
-        }
-
-        const angelCandles = await AngelOneService.fetchHistoricalCandles(key, interval, targetFrom, targetTo);
-        if (angelCandles && angelCandles.length > 0) {
-          const candles: Candle[] = angelCandles.map((c) => ({
-            timestamp: c.timestamp,
-            open: c.open,
-            high: c.high,
-            low: c.low,
-            close: c.close,
-            volume: c.volume,
-          }));
-
-          const latestQuote = await this.getLiveQuote(key);
-          if (latestQuote && candles.length > 0) {
-            const last = candles[candles.length - 1];
-            last.close = latestQuote.price;
-            last.high = Math.max(last.high, latestQuote.price);
-            last.low = Math.min(last.low, latestQuote.price);
-          }
-
-          let indicators = undefined;
-          if (includeIndicators) {
-            indicators = TechnicalIndicatorService.calculateAll(candles);
-          }
-
-          const fromDate = new Date(candles[0].timestamp * 1000).toISOString().split('T')[0];
-          const toDate = new Date(candles[candles.length - 1].timestamp * 1000).toISOString().split('T')[0];
-
-          const resultPayload: HistoricalDataResult = {
-            symbol: key,
-            name: mapping.name,
-            exchange: mapping.exchange,
-            category: mapping.category,
-            currency: 'INR',
-            interval,
-            requestedRange: range,
-            actualRange: `${fromDate} to ${toDate}`,
-            from: candles[0].timestamp,
-            to: candles[candles.length - 1].timestamp,
-            count: candles.length,
-            status: 'LIVE',
-            provider: 'TradeVerse Live Market Feed (Angel One SmartAPI)',
-            candles,
-            indicators,
-            latestQuote: latestQuote || undefined,
-          };
-
-          this.candleCache.set(cacheKey, { data: resultPayload, expiresAt: Date.now() + ttl });
-          this.persistCandlesAsync(key, interval, candles, mapping.exchange, 'ANGEL_ONE').catch(() => {});
-          return resultPayload;
-        }
-      } catch {
-        // Fall through to Yahoo Finance
-      }
-    }
-
-    // Map interval and range to Yahoo Finance parameters
-    const yfInterval = this.toYahooInterval(interval);
-    const yfRange = this.toYahooRange(range, interval);
-
-    try {
-      const yfUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(mapping.yf)}?interval=${yfInterval}&range=${yfRange}`;
-      const res = await fetch(yfUrl, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-        signal: AbortSignal.timeout(5000),
+    const sources: Array<{ name: string; label: string; status: 'LIVE' | 'DELAYED'; load: () => Promise<Candle[]> }> = [];
+    if (mapping.exchange === 'AMFI') {
+      sources.push({
+        name: 'AMFI', label: 'AMFI Daily NAV', status: 'DELAYED',
+        load: async () => (await getNavHistory(this.schemeCode(mapping)))
+          .map((p) => ({ timestamp: p.timestamp, open: p.nav, high: p.nav, low: p.nav, close: p.nav, volume: 0 })),
       });
-
-      if (res.ok) {
-        const json = (await res.json()) as Record<string, any>;
-        const result = json?.chart?.result?.[0];
-        if (result && result.timestamp && result.indicators?.quote?.[0]) {
-          const timestamps = result.timestamp as number[];
-          const quoteObj = result.indicators.quote[0];
-          const opens = quoteObj.open as (number | null)[];
-          const highs = quoteObj.high as (number | null)[];
-          const lows = quoteObj.low as (number | null)[];
-          const closes = quoteObj.close as (number | null)[];
-          const volumes = quoteObj.volume as (number | null)[];
-
-          const candles: Candle[] = [];
-          for (let i = 0; i < timestamps.length; i++) {
-            const o = opens[i];
-            const h = highs[i];
-            const l = lows[i];
-            const c = closes[i];
-            if (o != null && h != null && l != null && c != null && !isNaN(c)) {
-              candles.push({
-                timestamp: timestamps[i],
-                open: parseFloat(o.toFixed(2)),
-                high: parseFloat(h.toFixed(2)),
-                low: parseFloat(l.toFixed(2)),
-                close: parseFloat(c.toFixed(2)),
-                volume: volumes && volumes[i] != null ? Math.round(volumes[i]!) : 10000,
-              });
-            }
-          }
-
-          if (candles.length > 0) {
-            // Trim to requested limit if explicit limit was provided and no multi-year range
-            const trimmedCandles = (limit && !range && candles.length > limit) ? candles.slice(-limit) : candles;
-
-            // Compute Indicators
-            let indicators = undefined;
-            if (includeIndicators) {
-              indicators = TechnicalIndicatorService.calculateAll(trimmedCandles);
-            }
-
-            // Sync with latest quote
-            const latestQuote = await this.getLiveQuote(key);
-            if (latestQuote && trimmedCandles.length > 0) {
-              // Exact LTP synchronization
-              trimmedCandles[trimmedCandles.length - 1].close = latestQuote.price;
-            }
-
-            const fromDate = new Date(trimmedCandles[0].timestamp * 1000).toISOString().split('T')[0];
-            const toDate = new Date(trimmedCandles[trimmedCandles.length - 1].timestamp * 1000).toISOString().split('T')[0];
-
-            const resultPayload: HistoricalDataResult = {
-              symbol: key,
-              name: result.meta?.longName || result.meta?.shortName || mapping.name,
-              exchange: mapping.exchange,
-              category: mapping.category,
-              currency: result.meta?.currency || (mapping.exchange === 'US' || mapping.category === 'CRYPTO' ? 'USD' : 'INR'),
-              interval,
-              requestedRange: range,
-              actualRange: `${fromDate} to ${toDate}`,
-              from: trimmedCandles[0].timestamp,
-              to: trimmedCandles[trimmedCandles.length - 1].timestamp,
-              count: trimmedCandles.length,
-              status: (mapping.category === 'CRYPTO' ||
-                ((mapping.exchange === 'NSE' || mapping.exchange === 'BSE' || mapping.exchange === 'MCX') && AngelOneService.isConnected()) ||
-                (mapping.exchange === 'US' && Boolean(config.finnhubApiKey)))
-                ? 'LIVE'
-                : 'DELAYED',
-              provider: mapping.category === 'CRYPTO'
-                ? 'TradeVerse Real-Time Feed (Binance Spot Live)'
-                : ((mapping.exchange === 'NSE' || mapping.exchange === 'BSE' || mapping.exchange === 'MCX') && AngelOneService.isConnected())
-                  ? 'TradeVerse Live Market Feed (Angel One SmartAPI)'
-                  : (mapping.exchange === 'US' && Boolean(config.finnhubApiKey))
-                    ? 'TradeVerse Live Market Feed (Finnhub)'
-                    : 'TradeVerse Market Feed (Delayed 15m)',
-              candles: trimmedCandles,
-              indicators,
-              latestQuote: latestQuote || undefined,
-            };
-
-            this.candleCache.set(cacheKey, { data: resultPayload, expiresAt: Date.now() + ttl });
-
-            // Asynchronously persist candles to MongoDB cache for offline resilience
-            this.persistCandlesAsync(key, interval, trimmedCandles).catch(() => {});
-
-            return resultPayload;
-          }
-        }
+    } else {
+      if (mapping.category === 'CRYPTO') {
+        sources.push({
+          name: 'BINANCE', label: 'TradeVerse Real-Time Feed (Binance Spot Live)', status: 'LIVE',
+          load: () => this.fetchBinanceCandles(key, interval, start, end),
+        });
       }
-    } catch {
-      // Fall through to fallback generator
+      if (this.isIndian(mapping) && AngelOneService.hasSession()) {
+        sources.push({
+          name: 'ANGEL_ONE', label: 'TradeVerse Live Market Feed (Angel One SmartAPI)', status: 'LIVE',
+          load: () => this.fetchAngelCandles(key, interval, start, end),
+        });
+      }
+      sources.push({
+        name: 'YAHOO',
+        label: 'TradeVerse Market Feed (Yahoo Finance)',
+        status: 'DELAYED',
+        load: () => this.fetchYahooCandles(mapping, interval, seconds, start, end, isCurrent ? range : undefined),
+      });
     }
 
-    // Safe fallback to local MarketDataService
-    return MarketDataService.getHistoricalData(key, interval, {
-      range,
-      limit,
-      includeIndicators,
+    for (const source of sources) {
+      let candles = await source.load().catch(() => [] as Candle[]);
+      // A 1D view means the latest session, which may be days ago over a weekend or holiday
+      if (range === '1D' && seconds < 86400 && mapping.category !== 'CRYPTO') {
+        candles = this.lastSession(candles);
+      } else {
+        candles = candles.filter((c) => c.timestamp >= start && c.timestamp <= end);
+      }
+      if (limit && !range) candles = candles.slice(-limit);
+      if (candles.length === 0) continue;
+
+      const latestQuote = isCurrent ? await this.getLiveQuote(key) : null;
+      this.syncLastCandle(candles, latestQuote, seconds);
+      if (source.name !== 'AMFI') {
+        this.persistCandlesAsync(key, interval, candles, mapping.exchange, source.name).catch(() => {});
+      }
+
+      const currency = mapping.category === 'CRYPTO' || mapping.exchange === 'US' ? 'USD' : 'INR';
+      const result = this.buildCandleResult(
+        key, mapping, interval, range, candles, latestQuote, includeIndicators, currency, source.status, source.label
+      );
+      const ttl = seconds >= 86400 ? this.TTL_CANDLES_DAILY : this.TTL_CANDLES_INTRADAY;
+      if (this.candleCache.size > 500) this.candleCache.clear();
+      this.candleCache.set(cacheKey, { data: result, expiresAt: Date.now() + ttl });
+      return result;
+    }
+
+    const stored = await this.getCachedCandles(key, interval, start, end, limit || 5000);
+    if (stored) {
+      const currency = mapping.category === 'CRYPTO' || mapping.exchange === 'US' ? 'USD' : 'INR';
+      return this.buildCandleResult(
+        key, mapping, interval, range, stored, null, includeIndicators, currency,
+        'HISTORICAL', 'TradeVerse Historical Cache (MongoDB)'
+      );
+    }
+
+    return MarketDataService.getHistoricalData(key, interval, { range, limit, from, to, includeIndicators });
+  }
+
+  private static buildCandleResult(
+    key: string, mapping: SymbolMeta, interval: CandleInterval, range: HistoryRange | undefined,
+    candles: Candle[], latestQuote: MarketQuote | null, includeIndicators: boolean, currency: string,
+    status: HistoricalDataResult['status'], provider: string
+  ): HistoricalDataResult {
+    const day = (ts: number) => new Date(ts * 1000).toISOString().split('T')[0];
+    const first = candles[0].timestamp;
+    const last = candles[candles.length - 1].timestamp;
+    return {
+      symbol: key,
+      name: mapping.name,
+      exchange: mapping.exchange,
+      category: mapping.category,
+      currency,
+      interval,
+      requestedRange: range,
+      actualRange: `${day(first)} to ${day(last)}`,
+      from: first,
+      to: last,
+      count: candles.length,
+      status,
+      provider,
+      candles,
+      indicators: includeIndicators ? TechnicalIndicatorService.calculateAll(candles) : undefined,
+      latestQuote: latestQuote || undefined,
+    };
+  }
+
+  /** Start of the requested window in unix seconds. */
+  private static resolveStart(
+    mapping: SymbolMeta, seconds: number, end: number, range?: HistoryRange, limit?: number, from?: number
+  ): number {
+    if (from) return from;
+    if (range) {
+      // Always cover enough bars to draw a chart, e.g. daily candles on the 1D range
+      const minimumBars = seconds >= 86400 ? 30 : 1;
+      return Math.min(MarketDataService.getRangeBounds(range, end).from, end - minimumBars * seconds);
+    }
+    // Exchanges trade ~6h a day, 5 days a week, so look back further than limit * interval
+    const sparse = mapping.category === 'CRYPTO' ? 1 : seconds < 86400 ? 6 : 1.6;
+    const closedDays = mapping.category === 'CRYPTO' ? 0 : 5 * 86400;
+    return end - Math.ceil((limit || 120) * seconds * sparse) - closedDays;
+  }
+
+  private static lastSession(candles: Candle[]): Candle[] {
+    if (candles.length === 0) return candles;
+    // Sessions are separated by hours of silence; walk back to the most recent gap
+    let i = candles.length - 1;
+    while (i > 0 && candles[i].timestamp - candles[i - 1].timestamp < 5 * 3600) i--;
+    return candles.slice(i);
+  }
+
+  /** Folds the latest price into the forming bar, unless the quote belongs to a later bar. */
+  private static syncLastCandle(candles: Candle[], quote: MarketQuote | null, seconds: number): void {
+    if (!quote || quote.status === 'SIMULATED') return;
+    const last = candles[candles.length - 1];
+    const quoteTime = clampToSession(quote.exchange, Date.parse(quote.timestamp) / 1000);
+    if (quoteTime < last.timestamp || quoteTime >= last.timestamp + seconds) return;
+    last.close = quote.price;
+    last.high = Math.max(last.high, quote.price);
+    last.low = Math.min(last.low, quote.price);
+  }
+
+  private static async fetchBinanceCandles(
+    key: string, interval: CandleInterval, start: number, end: number
+  ): Promise<Candle[]> {
+    const pair = this.toBinancePair(key);
+    const binanceInterval = interval === '1mo' ? '1M' : interval;
+    const candles: Candle[] = [];
+    let endTime = end * 1000;
+
+    // Page backwards so the newest candles are always present, up to 5000 bars
+    while (candles.length < 5000) {
+      const rows = await binanceGet(
+        `/api/v3/klines?symbol=${encodeURIComponent(pair)}&interval=${binanceInterval}&limit=1000&endTime=${endTime}`
+      );
+      if (!Array.isArray(rows) || rows.length === 0) break;
+      candles.unshift(...rows.map((k: any[]) => ({
+        timestamp: Math.floor(Number(k[0]) / 1000),
+        open: roundPrice(Number(k[1])),
+        high: roundPrice(Number(k[2])),
+        low: roundPrice(Number(k[3])),
+        close: roundPrice(Number(k[4])),
+        volume: Number(Number(k[5]).toFixed(2)),
+      })));
+      if (rows.length < 1000 || candles[0].timestamp <= start) break;
+      endTime = Number(rows[0][0]) - 1;
+    }
+    return candles;
+  }
+
+  private static async fetchAngelCandles(
+    key: string, interval: CandleInterval, start: number, end: number
+  ): Promise<Candle[]> {
+    const grouped = interval === '1w' || interval === '1mo' || interval === '1M';
+    // Reach back past weekends and holidays so a 1D request still finds the last session
+    const from = grouped || interval === '1d' ? start : Math.min(start, end - 5 * 86400);
+    const candles = (await AngelOneService.fetchHistoricalCandles(key, grouped ? '1d' : interval, from, end)) || [];
+    return grouped ? this.aggregateCandles(candles, interval as '1w' | '1mo' | '1M') : candles;
+  }
+
+  private static async fetchYahooCandles(
+    mapping: SymbolMeta, interval: CandleInterval, seconds: number, start: number, end: number, range?: HistoryRange
+  ): Promise<Candle[]> {
+    const factor = mapping.exchange === 'MCX' ? await getMcxFactor(mapping.yf) : 1;
+    if (!factor) return [];
+
+    // Yahoo keeps limited intraday history and rejects requests that reach past it
+    const now = Math.floor(Date.now() / 1000);
+    const retentionDays = seconds < 300 ? 7 : seconds < 3600 ? 59 : seconds < 86400 ? 729 : Infinity;
+    const from = Math.max(start, now - retentionDays * 86400, 0);
+    if (from >= end) return [];
+    const window = range === '1D' && seconds < 86400 ? { range: '1d' } : { from, to: end + 1 };
+
+    const result = await getYahooChart(mapping.yf, this.toYahooInterval(interval), window);
+    const quote = result?.indicators?.quote?.[0];
+    if (!result?.timestamp || !quote) return [];
+
+    const candles: Candle[] = [];
+    result.timestamp.forEach((rawTime: number, i: number) => {
+      const [open, high, low, close] = [quote.open?.[i], quote.high?.[i], quote.low?.[i], quote.close?.[i]];
+      if (open == null || high == null || low == null || close == null) return;
+      const bar: Candle = {
+        timestamp: rawTime,
+        open: roundPrice(open * factor),
+        high: roundPrice(high * factor),
+        low: roundPrice(low * factor),
+        close: roundPrice(close * factor),
+        volume: Math.round(quote.volume?.[i] ?? 0),
+      };
+
+      // Yahoo stamps the forming bar with the time of the last trade; fold it into its real bucket
+      const prev = candles[candles.length - 1];
+      if (prev && seconds < 86400) {
+        const time = clampToSession(mapping.exchange, rawTime);
+        bar.timestamp = prev.timestamp + Math.floor((time - prev.timestamp) / seconds) * seconds;
+      }
+      const isLast = i === result.timestamp.length - 1;
+      const minGap = seconds < 86400 ? 1 : isLast ? seconds * 0.8 : 1;
+      if (prev && bar.timestamp - prev.timestamp < minGap) {
+        prev.high = Math.max(prev.high, bar.high);
+        prev.low = Math.min(prev.low, bar.low);
+        prev.close = bar.close;
+        prev.volume = Math.max(prev.volume, bar.volume);
+      } else {
+        candles.push(bar);
+      }
     });
+    return candles;
   }
 
   private static toYahooInterval(interval: CandleInterval): string {
     switch (interval) {
-      case '1m': return '1m';
-      case '5m': return '5m';
-      case '15m': return '15m';
-      case '30m': return '30m';
-      case '1h': return '60m';
-      case '4h': return '60m'; // 1h aggregated
-      case '1d': return '1d';
+      case '1h':
+      case '4h': return '60m';
       case '1w': return '1wk';
-      case '1mo': return '1mo';
-      default: return '15m';
-    }
-  }
-
-  private static toYahooRange(range: HistoryRange, interval: CandleInterval): string {
-    if (interval === '1m') return '1d';
-    if (interval === '5m' || interval === '15m' || interval === '30m') {
-      if (range === '1D') return '1d';
-      if (range === '5D' || range === '1W') return '5d';
-      return '1mo';
-    }
-    switch (range) {
-      case '1D': return '1d';
-      case '5D':
-      case '1W': return '5d';
+      case '1mo':
       case '1M': return '1mo';
-      case '3M': return '3mo';
-      case '6M': return '6mo';
-      case '1Y': return '1y';
-      case '3Y': return '5y';
-      case '5Y': return '5y';
-      case 'MAX':
-      case 'ALL': return 'max';
-      default: return '1mo';
-    }
-  }
-
-  private static toBinanceInterval(interval: CandleInterval): string {
-    switch (interval) {
-      case '1m': return '1m';
-      case '5m': return '5m';
-      case '15m': return '15m';
-      case '30m': return '30m';
-      case '1h': return '1h';
-      case '4h': return '4h';
-      case '1d': return '1d';
-      case '1w': return '1w';
-      case '1mo': return '1M';
-      default: return '15m';
+      default: return interval;
     }
   }
 
@@ -880,7 +829,7 @@ export class RealtimeMarketService {
       const date = new Date(c.timestamp * 1000);
       let groupKey: string;
       if (targetInterval === '1w') {
-        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
         const dayNum = d.getUTCDay() || 7;
         d.setUTCDate(d.getUTCDate() + 4 - dayNum);
         const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
@@ -937,9 +886,12 @@ export class RealtimeMarketService {
     limit: number = 500
   ): Promise<Candle[] | null> {
     try {
+      if (mongoose.connection.readyState !== 1) return null;
       const query: Record<string, any> = {
         symbol: symbol.toUpperCase(),
         interval,
+        // Older rows were stored without a real source (and in USD for MCX), so ignore them
+        source: { $in: ['BINANCE', 'ANGEL_ONE', 'YAHOO'] },
       };
       if (from || to) {
         query.timestamp = {};
@@ -947,12 +899,12 @@ export class RealtimeMarketService {
         if (to) query.timestamp.$lte = to;
       }
       const docs = await HistoricalCandle.find(query)
-        .sort({ timestamp: 1 })
+        .sort({ timestamp: -1 })
         .limit(limit)
         .lean();
 
       if (docs && docs.length > 0) {
-        return docs.map((d: any) => ({
+        return docs.reverse().map((d: any) => ({
           timestamp: d.timestamp,
           open: d.open,
           high: d.high,
@@ -974,6 +926,7 @@ export class RealtimeMarketService {
     exchange: string = 'NSE',
     source: string = 'LIVE'
   ): Promise<void> {
+    if (mongoose.connection.readyState !== 1) return;
     try {
       const ops = candles.map((c) => ({
         updateOne: {

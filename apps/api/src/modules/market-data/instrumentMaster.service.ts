@@ -81,7 +81,7 @@ export interface NormalizedInstrument {
 export const DEFAULT_DATA_SOURCES = {
   NSE_EQUITY_URL: process.env.NSE_EQUITY_URL || 'https://archives.nseindia.com/content/equities/EQUITY_L.csv',
   NASDAQ_TRADER_URL: process.env.NASDAQ_TRADER_URL || 'https://www.nasdaqtrader.com/dynamic/symdir/nasdaqtraded.txt',
-  BINANCE_INFO_URL: process.env.BINANCE_INFO_URL || 'https://api.binance.com/api/v3/exchangeInfo?permissions=SPOT',
+  BINANCE_INFO_URL: process.env.BINANCE_INFO_URL || 'https://data-api.binance.vision/api/v3/exchangeInfo?permissions=SPOT',
   AMFI_NAV_URL: process.env.AMFI_NAV_URL || 'https://www.amfiindia.com/spages/NAVAll.txt',
   BROKER_MASTER_URL: process.env.BROKER_MASTER_URL || process.env.INSTRUMENT_MASTER_URL || '',
 };
@@ -170,16 +170,16 @@ export const ALIAS_MAP: Record<string, string[]> = {
   // Mutual Funds
   axis_bluechip: ['AXIS_BLUECHIP', '120465'],
   'axis bluechip': ['AXIS_BLUECHIP', '120465'],
-  hdfc_top100: ['HDFC_TOP100', '101206'],
-  'hdfc top 100': ['HDFC_TOP100', '101206'],
-  nippon_smallcap: ['NIPPON_SMALLCAP', '118989'],
-  'nippon small cap': ['NIPPON_SMALLCAP', '118989'],
-  sbi_contra: ['SBI_CONTRA', '100377'],
-  'sbi contra': ['SBI_CONTRA', '100377'],
+  hdfc_top100: ['HDFC_TOP100', '102000'],
+  'hdfc top 100': ['HDFC_TOP100', '102000'],
+  nippon_smallcap: ['NIPPON_SMALLCAP', '113177'],
+  'nippon small cap': ['NIPPON_SMALLCAP', '113177'],
+  sbi_contra: ['SBI_CONTRA', '102414'],
+  'sbi contra': ['SBI_CONTRA', '102414'],
   '120465': ['AXIS_BLUECHIP'],
-  '101206': ['HDFC_TOP100'],
-  '118989': ['NIPPON_SMALLCAP'],
-  '100377': ['SBI_CONTRA'],
+  '102000': ['HDFC_TOP100'],
+  '113177': ['NIPPON_SMALLCAP'],
+  '102414': ['SBI_CONTRA'],
   mf: ['AXIS_BLUECHIP', 'HDFC_TOP100', 'NIPPON_SMALLCAP', 'SBI_CONTRA'],
   'mutual fund': ['AXIS_BLUECHIP', 'HDFC_TOP100', 'NIPPON_SMALLCAP', 'SBI_CONTRA'],
 };
@@ -332,9 +332,9 @@ export const CURATED_INSTRUMENTS: NormalizedInstrument[] = [
 
   // AMFI Mutual Funds
   { instrumentId: 'AMFI:120465', symbol: 'AXIS_BLUECHIP', displayName: 'Axis Bluechip Fund - Direct Plan - Growth', assetClass: 'MUTUAL_FUND', exchange: 'AMFI', quoteCurrency: 'INR', tickSize: 0.01, lotSize: 1, basePrice: 62.45, isin: 'INF846K01DP8', segment: 'MF', tradingStatus: 'ACTIVE', popularity: 820, nav: 62.45, fundHouse: 'Axis Mutual Fund', schemeCode: '120465' },
-  { instrumentId: 'AMFI:101206', symbol: 'HDFC_TOP100', displayName: 'HDFC Top 100 Fund - Growth Option', assetClass: 'MUTUAL_FUND', exchange: 'AMFI', quoteCurrency: 'INR', tickSize: 0.01, lotSize: 1, basePrice: 1045.30, isin: 'INF179K01BE2', segment: 'MF', tradingStatus: 'ACTIVE', popularity: 810, nav: 1045.30, fundHouse: 'HDFC Mutual Fund', schemeCode: '101206' },
-  { instrumentId: 'AMFI:118989', symbol: 'NIPPON_SMALLCAP', displayName: 'Nippon India Small Cap Fund - Growth Plan', assetClass: 'MUTUAL_FUND', exchange: 'AMFI', quoteCurrency: 'INR', tickSize: 0.01, lotSize: 1, basePrice: 165.20, isin: 'INF204K01T23', segment: 'MF', tradingStatus: 'ACTIVE', popularity: 800, nav: 165.20, fundHouse: 'Nippon India Mutual Fund', schemeCode: '118989' },
-  { instrumentId: 'AMFI:100377', symbol: 'SBI_CONTRA', displayName: 'SBI Contra Fund - Regular Plan - Growth', assetClass: 'MUTUAL_FUND', exchange: 'AMFI', quoteCurrency: 'INR', tickSize: 0.01, lotSize: 1, basePrice: 382.15, isin: 'INF200K01460', segment: 'MF', tradingStatus: 'ACTIVE', popularity: 790, nav: 382.15, fundHouse: 'SBI Mutual Fund', schemeCode: '100377' },
+  { instrumentId: 'AMFI:102000', symbol: 'HDFC_TOP100', displayName: 'HDFC Top 100 Fund - Growth Option', assetClass: 'MUTUAL_FUND', exchange: 'AMFI', quoteCurrency: 'INR', tickSize: 0.01, lotSize: 1, basePrice: 1045.30, isin: 'INF179K01BE2', segment: 'MF', tradingStatus: 'ACTIVE', popularity: 810, nav: 1045.30, fundHouse: 'HDFC Mutual Fund', schemeCode: '102000' },
+  { instrumentId: 'AMFI:113177', symbol: 'NIPPON_SMALLCAP', displayName: 'Nippon India Small Cap Fund - Growth Plan', assetClass: 'MUTUAL_FUND', exchange: 'AMFI', quoteCurrency: 'INR', tickSize: 0.01, lotSize: 1, basePrice: 165.20, isin: 'INF204K01T23', segment: 'MF', tradingStatus: 'ACTIVE', popularity: 800, nav: 165.20, fundHouse: 'Nippon India Mutual Fund', schemeCode: '113177' },
+  { instrumentId: 'AMFI:102414', symbol: 'SBI_CONTRA', displayName: 'SBI Contra Fund - Regular Plan - Growth', assetClass: 'MUTUAL_FUND', exchange: 'AMFI', quoteCurrency: 'INR', tickSize: 0.01, lotSize: 1, basePrice: 382.15, isin: 'INF200K01460', segment: 'MF', tradingStatus: 'ACTIVE', popularity: 790, nav: 382.15, fundHouse: 'SBI Mutual Fund', schemeCode: '102414' },
 ];
 
 export class InstrumentMasterService {
@@ -370,9 +370,16 @@ export class InstrumentMasterService {
     this.isInitialized = true;
   }
 
+  /** A bare symbol means its NSE listing whenever one exists, regardless of sync order. */
+  private static setBareSymbol(item: NormalizedInstrument): void {
+    const key = item.symbol.toUpperCase();
+    if (item.exchange !== 'NSE' && this.memoryCatalog.get(key)?.exchange === 'NSE') return;
+    this.memoryCatalog.set(key, item);
+  }
+
   private static populateMemoryCatalog(instruments: NormalizedInstrument[]): void {
     for (const item of instruments) {
-      this.memoryCatalog.set(item.symbol.toUpperCase(), item);
+      this.setBareSymbol(item);
       this.memoryCatalog.set(`${item.exchange}:${item.symbol}`.toUpperCase(), item);
       this.memoryCatalog.set(item.instrumentId.toUpperCase(), item);
       if (item.schemeCode) {
@@ -448,7 +455,7 @@ export class InstrumentMasterService {
             fundHouse: (doc as any).fundHouse,
             schemeCode: (doc as any).schemeCode,
           };
-          this.memoryCatalog.set(item.symbol.toUpperCase(), item);
+          this.setBareSymbol(item);
           this.memoryCatalog.set(`${item.exchange}:${item.symbol}`.toUpperCase(), item);
           this.memoryCatalog.set(item.instrumentId.toUpperCase(), item);
         }
@@ -1180,7 +1187,7 @@ export class InstrumentMasterService {
             fundHouse: (doc as any).fundHouse,
             schemeCode: (doc as any).schemeCode,
           };
-          this.memoryCatalog.set(item.symbol.toUpperCase(), item);
+          this.setBareSymbol(item);
           this.memoryCatalog.set(`${item.exchange}:${item.symbol}`.toUpperCase(), item);
           this.memoryCatalog.set(item.instrumentId.toUpperCase(), item);
           return item;

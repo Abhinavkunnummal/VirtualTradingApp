@@ -1,14 +1,57 @@
 import crypto from 'crypto';
 import { config } from '../../config';
+import { Batcher } from './quoteProviders';
 
 export interface AngelOneQuoteTick {
   token: string;
   symbol: string;
   exchange: 'NSE' | 'BSE' | 'MCX';
   price: number;
-  volume: number;
+  volume: number; // cumulative day volume
   timestamp: number; // Unix seconds
+  open?: number;
+  high?: number;
+  low?: number;
+  prevClose?: number;
 }
+
+export interface AngelOneQuote {
+  price: number;
+  change: number;
+  changePercent: number;
+  open: number;
+  high: number;
+  low: number;
+  volume: number;
+  bid?: number;
+  ask?: number;
+  timestamp: number;
+}
+
+type AngelExchange = 'NSE' | 'BSE' | 'MCX';
+
+interface TokenInfo {
+  token: string;
+  exchange: AngelExchange;
+  exchType: number;
+}
+
+const EXCH_TYPE: Record<AngelExchange, number> = { NSE: 1, BSE: 3, MCX: 5 };
+const MASTER_URL = 'https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json';
+const IST_OFFSET = 19800;
+
+/** Renamed listings and app-specific names -> the name used in Angel One's scrip master. */
+const SYMBOL_ALIASES: Record<string, string> = {
+  'TATAMOTORS': 'TMPV',
+  'ZOMATO': 'ETERNAL',
+  'GOLD 1KG': 'GOLD',
+  'GOLDFUT': 'GOLD',
+  'SILVER 30KG': 'SILVER',
+  'SILVERFUT': 'SILVER',
+  'CRUDE': 'CRUDEOIL',
+  'CRUDEOILFUT': 'CRUDEOIL',
+  'NATGASFUT': 'NATURALGAS',
+};
 
 export interface AngelOneHistoricalCandle {
   timestamp: number;
@@ -56,7 +99,8 @@ export function generateTOTP(secretBase32: string, step = 30): string {
 }
 
 /**
- * Static token map for popular instruments across NSE, BSE, MCX
+ * Static tokens for popular instruments, used until the daily scrip master has loaded.
+ * MCX is deliberately absent: futures tokens change with every contract expiry.
  */
 const KNOWN_TOKENS: Record<string, { token: string; exchange: 'NSE' | 'BSE' | 'MCX'; exchType: number }> = {
   // NSE Equities (exchType 1)
@@ -80,19 +124,19 @@ const KNOWN_TOKENS: Record<string, { token: string; exchange: 'NSE' | 'BSE' | 'M
   'AXISBANK': { token: '5900', exchange: 'NSE', exchType: 1 },
   'YESBANK': { token: '11915', exchange: 'NSE', exchType: 1 },
   'IDEA': { token: '14366', exchange: 'NSE', exchType: 1 },
-  'KNRCON': { token: '14574', exchange: 'NSE', exchType: 1 },
+  'KNRCON': { token: '15283', exchange: 'NSE', exchType: 1 },
   'JIOFIN': { token: '18143', exchange: 'NSE', exchType: 1 },
   'ADANIENT': { token: '25', exchange: 'NSE', exchType: 1 },
   'ADANIPORTS': { token: '15083', exchange: 'NSE', exchType: 1 },
 
   // NSE Indices
-  'NIFTY 50': { token: '26000', exchange: 'NSE', exchType: 1 },
-  'NIFTY': { token: '26000', exchange: 'NSE', exchType: 1 },
-  'BANKNIFTY': { token: '26009', exchange: 'NSE', exchType: 1 },
-  'FINNIFTY': { token: '26037', exchange: 'NSE', exchType: 1 },
+  'NIFTY 50': { token: '99926000', exchange: 'NSE', exchType: 1 },
+  'NIFTY': { token: '99926000', exchange: 'NSE', exchType: 1 },
+  'BANKNIFTY': { token: '99926009', exchange: 'NSE', exchType: 1 },
+  'FINNIFTY': { token: '99926037', exchange: 'NSE', exchType: 1 },
 
   // BSE Equities & Indices (exchType 3)
-  'SENSEX': { token: '1', exchange: 'BSE', exchType: 3 },
+  'SENSEX': { token: '99919000', exchange: 'BSE', exchType: 3 },
   '500325': { token: '500325', exchange: 'BSE', exchType: 3 }, // RELIANCE on BSE
   '500180': { token: '500180', exchange: 'BSE', exchType: 3 }, // HDFCBANK on BSE
   '500112': { token: '500112', exchange: 'BSE', exchType: 3 }, // SBIN on BSE
@@ -100,14 +144,6 @@ const KNOWN_TOKENS: Record<string, { token: string; exchange: 'NSE' | 'BSE' | 'M
   '532822': { token: '532822', exchange: 'BSE', exchType: 3 }, // IDEA on BSE
   '543940': { token: '543940', exchange: 'BSE', exchType: 3 }, // JIOFIN on BSE
   '532942': { token: '532942', exchange: 'BSE', exchType: 3 }, // KNRCON on BSE
-
-  // MCX Commodities (exchType 5)
-  'GOLD': { token: '248740', exchange: 'MCX', exchType: 5 },
-  'GOLD 1KG': { token: '248740', exchange: 'MCX', exchType: 5 },
-  'SILVER': { token: '248890', exchange: 'MCX', exchType: 5 },
-  'SILVER 30KG': { token: '248890', exchange: 'MCX', exchType: 5 },
-  'CRUDEOIL': { token: '249580', exchange: 'MCX', exchType: 5 },
-  'NATURALGAS': { token: '249300', exchange: 'MCX', exchType: 5 },
 };
 
 export class AngelOneService {
@@ -123,13 +159,14 @@ export class AngelOneService {
   private static reconnectDelay: number = 1000;
   private static pingInterval: NodeJS.Timeout | null = null;
 
-  // Viewers tracking: token -> Set of room/symbol keys
-  private static subscribedTokens = new Map<string, Set<string>>();
-  private static tokenToSymbol = new Map<string, { symbol: string; exchange: 'NSE' | 'BSE' | 'MCX' }>();
-  private static symbolToToken = new Map<string, { token: string; exchange: 'NSE' | 'BSE' | 'MCX'; exchType: number }>();
+  // Active feeds, keyed by "exchType:token" because token numbers repeat across exchanges
+  private static subscriptions = new Map<string, { info: TokenInfo; viewers: Map<string, string> }>();
+  private static symbolToToken = new Map<string, TokenInfo>();
 
   private static listeners: Set<AngelOneTickListener> = new Set();
-  private static masterScripLoaded: boolean = false;
+  private static masterLoadedAt = 0;
+  private static masterLoading = false;
+  private static nextLoginAt = 0;
   private static lastAuthError: { timestamp: string; status?: number; message?: string; raw?: any } | null = null;
 
   public static getLastAuthError() {
@@ -142,7 +179,6 @@ export class AngelOneService {
     // Populate known tokens into fast lookups
     for (const [sym, info] of Object.entries(KNOWN_TOKENS)) {
       this.symbolToToken.set(sym.toUpperCase(), info);
-      this.tokenToSymbol.set(info.token, { symbol: sym.toUpperCase(), exchange: info.exchange });
     }
   }
 
@@ -161,11 +197,111 @@ export class AngelOneService {
 
   public static async init(): Promise<boolean> {
     if (!this.isConfigured()) return false;
-    const ok = await this.login();
-    if (ok) {
-      await this.connectWebSocket();
+    const [ok] = await Promise.all([this.ensureLoggedIn(), this.loadScripMaster()]);
+    // Keep the session alive: retries failed logins, renews expiring tokens, refreshes contracts
+    if (!this.keepAliveTimer) {
+      this.keepAliveTimer = setInterval(() => {
+        this.ensureLoggedIn().catch(() => false);
+        this.loadScripMaster().catch(() => undefined);
+      }, 60 * 1000);
+      this.keepAliveTimer.unref();
     }
     return ok;
+  }
+
+  private static keepAliveTimer: NodeJS.Timeout | null = null;
+
+  /** True when an authenticated REST session is available right now. */
+  public static hasSession(): boolean {
+    return Boolean(this.jwtToken && Date.now() < this.tokenExpiresAt);
+  }
+
+  /**
+   * Streams the ~45 MB scrip master, keeping only cash equities, indices and MCX futures.
+   * It is parsed record by record because loading it whole would exhaust a 512 MB server.
+   */
+  private static async loadScripMaster(): Promise<void> {
+    if (this.masterLoading || Date.now() - this.masterLoadedAt < 12 * 60 * 60 * 1000) return;
+    this.masterLoading = true;
+    try {
+      const res = await fetch(MASTER_URL, { signal: AbortSignal.timeout(120000) });
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let records: any[] = [];
+      const kept: any[] = [];
+      const takeRecords = () => {
+        let start = buffer.indexOf('{');
+        let endIdx = buffer.indexOf('}', start);
+        while (start >= 0 && endIdx >= 0) {
+          records.push(JSON.parse(buffer.slice(start, endIdx + 1)));
+          start = buffer.indexOf('{', endIdx);
+          if (start < 0) {
+            buffer = '';
+            return;
+          }
+          endIdx = buffer.indexOf('}', start);
+        }
+        if (start > 0) buffer = buffer.slice(start);
+      };
+      for await (const chunk of res.body as any) {
+        buffer += decoder.decode(chunk, { stream: true });
+        takeRecords();
+        kept.push(...records.filter((r) => this.isWantedScrip(r)));
+        records = [];
+      }
+      if (kept.length === 0) throw new Error('no usable records');
+      this.ingestScrips(kept);
+      this.masterLoadedAt = Date.now();
+      console.log(`[AngelOne] Loaded ${kept.length} instrument tokens from the scrip master.`);
+    } catch (e) {
+      // Retry in 10 minutes; the static tokens keep popular symbols working meanwhile
+      this.masterLoadedAt = Date.now() - 12 * 60 * 60 * 1000 + 10 * 60 * 1000;
+      console.warn('[AngelOne] Scrip master load failed:', (e as Error).message);
+    } finally {
+      this.masterLoading = false;
+    }
+  }
+
+  private static isWantedScrip(r: any): boolean {
+    if (r.exch_seg === 'NSE') return r.instrumenttype === 'AMXIDX' || /-(EQ|BE|BZ|SM|ST)$/.test(r.symbol);
+    if (r.exch_seg === 'BSE') return r.instrumenttype === 'AMXIDX' || r.instrumenttype === '';
+    return r.exch_seg === 'MCX' && r.instrumenttype === 'FUTCOM';
+  }
+
+  /** Registers scrip master records; for MCX the nearest unexpired future represents the commodity. */
+  public static ingestScrips(records: any[], now = Date.now()): void {
+    const nearestExpiry = new Map<string, number>();
+    const nseEquities = new Set<string>();
+    for (const r of records) {
+      if (!this.isWantedScrip(r)) continue;
+      const exchange = r.exch_seg as AngelExchange;
+      const info: TokenInfo = { token: String(r.token), exchange, exchType: EXCH_TYPE[exchange] };
+      const name = String(r.name).toUpperCase();
+
+      if (exchange === 'MCX') {
+        const expiry = Date.parse(`${String(r.expiry).replace(/^(\d{2})([A-Z]{3})(\d{4})$/, '$1 $2 $3')} 23:30 GMT+0530`);
+        if (!(expiry > now) || expiry >= (nearestExpiry.get(name) ?? Infinity)) continue;
+        nearestExpiry.set(name, expiry);
+        this.symbolToToken.set(name, info);
+        this.symbolToToken.set(`MCX:${name}`, info);
+        continue;
+      }
+
+      const isIndex = r.instrumenttype === 'AMXIDX';
+      const symbol = isIndex ? name : String(r.symbol).toUpperCase().replace(/-(EQ|BE|BZ|SM|ST)$/, '');
+      this.symbolToToken.set(`${exchange}:${symbol}`, info);
+      if (exchange === 'NSE') {
+        nseEquities.add(symbol);
+        this.symbolToToken.set(symbol, info);
+        if (symbol === 'NIFTY') this.symbolToToken.set('NIFTY 50', info);
+      } else {
+        this.symbolToToken.set(info.token, info); // BSE scrips are also known by numeric code
+        if (!nseEquities.has(symbol) && this.symbolToToken.get(symbol)?.exchange !== 'NSE') {
+          this.symbolToToken.set(symbol, info);
+        }
+      }
+    }
   }
 
   public static addTickListener(listener: AngelOneTickListener): void {
@@ -181,9 +317,10 @@ export class AngelOneService {
    */
   public static async login(): Promise<boolean> {
     if (!this.isConfigured()) return false;
-    if (this.isLoggingIn) return false;
+    if (this.isLoggingIn || Date.now() < this.nextLoginAt) return false;
 
     this.isLoggingIn = true;
+    this.nextLoginAt = Date.now() + 30 * 1000;
     try {
       const totp = generateTOTP(config.angelOneTotpSecret);
       const url = 'https://apiconnect.angelone.in/rest/auth/angelbroking/user/v1/loginByPassword';
@@ -236,6 +373,7 @@ export class AngelOneService {
             message: errMsg,
             raw: json,
           };
+          this.nextLoginAt = Date.now() + 15 * 60 * 1000; // repeated rejections can lock the account
           console.warn('[AngelOne] Authentication rejected:', errMsg);
         }
       } else if (!res.ok) {
@@ -271,21 +409,11 @@ export class AngelOneService {
    * Resolve an instrument to Angel One symbolToken & exchange
    */
   public static resolveToken(rawSymbol: string): { token: string; exchange: 'NSE' | 'BSE' | 'MCX'; exchType: number } | null {
-    const clean = rawSymbol.toUpperCase().replace(/\.(NS|BO)$/, '').trim();
-    const mapped = this.symbolToToken.get(clean);
-    if (mapped) return mapped;
-
-    if (clean.includes('NIFTY')) {
-      return { token: '26000', exchange: 'NSE', exchType: 1 };
-    }
-    if (clean.includes('BANKNIFTY')) {
-      return { token: '26009', exchange: 'NSE', exchType: 1 };
-    }
-    if (clean.includes('SENSEX')) {
-      return { token: '1', exchange: 'BSE', exchType: 3 };
-    }
-
-    return null;
+    const raw = rawSymbol.toUpperCase().trim();
+    const prefix = raw.match(/^(NSE|BSE|MCX):/)?.[0] ?? (raw.endsWith('.BO') ? 'BSE:' : '');
+    const clean = raw.replace(/^(NSE|BSE|MCX):/, '').replace(/\.(NS|BO)$/, '');
+    const name = SYMBOL_ALIASES[clean] || clean;
+    return this.symbolToToken.get(`${prefix}${name}`) || this.symbolToToken.get(clean) || null;
   }
 
   /**
@@ -299,7 +427,7 @@ export class AngelOneService {
 
     const authed = await this.ensureLoggedIn();
     if (!authed || !this.jwtToken) {
-      if (this.subscribedTokens.size > 0) {
+      if (this.subscriptions.size > 0) {
         this.scheduleReconnect();
       }
       return;
@@ -318,6 +446,8 @@ export class AngelOneService {
           'x-feed-token': this.feedToken || '',
         },
       } as any);
+      // Binary frames default to Blob, which cannot be decoded synchronously
+      ws.binaryType = 'arraybuffer';
 
       this.ws = ws;
 
@@ -349,13 +479,14 @@ export class AngelOneService {
       };
 
       ws.onclose = () => {
+        if (this.ws && this.ws !== ws) return; // already replaced by a newer connection
         this.ws = null;
         this.isConnectingWs = false;
         if (this.pingInterval) {
           clearInterval(this.pingInterval);
           this.pingInterval = null;
         }
-        if (this.subscribedTokens.size > 0) {
+        if (this.subscriptions.size > 0) {
           this.scheduleReconnect();
         }
       };
@@ -378,30 +509,29 @@ export class AngelOneService {
     }, delay);
   }
 
+  private static readonly feedKey = (info: TokenInfo) => `${info.exchType}:${info.token}`;
+
   /**
    * Subscribe an active instrument room to live tick feed
    */
   public static subscribe(symbol: string, roomKey: string): void {
-    const tokenInfo = this.resolveToken(symbol);
-    if (!tokenInfo) return;
+    const info = this.resolveToken(symbol);
+    if (!info) return;
 
-    if (!this.subscribedTokens.has(tokenInfo.token)) {
-      if (this.subscribedTokens.size >= this.SUBSCRIPTION_CAP) {
-        console.warn(`[AngelOne] Subscription cap (${this.SUBSCRIPTION_CAP}) reached. Dropping subscription for ${symbol}`);
-        return;
-      }
-      this.subscribedTokens.set(tokenInfo.token, new Set());
+    const key = this.feedKey(info);
+    const existing = this.subscriptions.get(key);
+    if (existing) {
+      existing.viewers.set(roomKey, symbol.toUpperCase());
+      return;
     }
-
-    const viewers = this.subscribedTokens.get(tokenInfo.token)!;
-    const isFirstViewer = viewers.size === 0;
-    viewers.add(roomKey);
-
-    if (isFirstViewer) {
-      this.sendSubscriptionFrame([tokenInfo], 1); // 1 = Subscribe
-      if (!this.isConnected()) {
-        this.connectWebSocket();
-      }
+    if (this.subscriptions.size >= this.SUBSCRIPTION_CAP) {
+      console.warn(`[AngelOne] Subscription cap (${this.SUBSCRIPTION_CAP}) reached. Dropping subscription for ${symbol}`);
+      return;
+    }
+    this.subscriptions.set(key, { info, viewers: new Map([[roomKey, symbol.toUpperCase()]]) });
+    this.sendSubscriptionFrame([info], 1); // 1 = Subscribe
+    if (!this.isConnected()) {
+      this.connectWebSocket();
     }
   }
 
@@ -409,24 +539,26 @@ export class AngelOneService {
    * Unsubscribe when viewer leaves
    */
   public static unsubscribe(symbol: string, roomKey: string): void {
-    const tokenInfo = this.resolveToken(symbol);
-    if (!tokenInfo) return;
+    // Search by room: the symbol's token may have changed since it was subscribed
+    for (const [key, sub] of this.subscriptions) {
+      if (sub.viewers.get(roomKey) !== symbol.toUpperCase()) continue;
+      sub.viewers.delete(roomKey);
+      if (sub.viewers.size > 0) continue;
+      this.subscriptions.delete(key);
+      this.sendSubscriptionFrame([sub.info], 0); // 0 = Unsubscribe
+    }
 
-    const viewers = this.subscribedTokens.get(tokenInfo.token);
-    if (!viewers) return;
-
-    viewers.delete(roomKey);
-    if (viewers.size === 0) {
-      this.subscribedTokens.delete(tokenInfo.token);
-      this.sendSubscriptionFrame([tokenInfo], 0); // 0 = Unsubscribe
-
-      // If no tokens subscribed, gracefully close socket
-      if (this.subscribedTokens.size === 0 && this.ws) {
-        try {
-          this.ws.close();
-        } catch {}
-        this.ws = null;
+    // If no tokens subscribed, gracefully close socket
+    if (this.subscriptions.size === 0 && this.ws) {
+      const ws = this.ws;
+      this.ws = null;
+      if (this.pingInterval) {
+        clearInterval(this.pingInterval);
+        this.pingInterval = null;
       }
+      try {
+        ws.close();
+      } catch {}
     }
   }
 
@@ -449,7 +581,7 @@ export class AngelOneService {
       correlationID: `stream_${Date.now().toString().slice(-6)}`,
       action, // 1 = Subscribe, 0 = Unsubscribe
       params: {
-        mode: 1, // 1 = Quote Mode (LTP, Vol, Ts)
+        mode: 2, // 2 = Quote (LTP, day volume and OHLC); 1 would send LTP only
         tokenList,
       },
     };
@@ -460,92 +592,116 @@ export class AngelOneService {
   }
 
   private static resubscribeActiveTokens(): void {
-    const tokens: Array<{ token: string; exchType: number }> = [];
-    for (const token of this.subscribedTokens.keys()) {
-      const info = this.tokenToSymbol.get(token);
-      const exchType = info?.exchange === 'BSE' ? 3 : info?.exchange === 'MCX' ? 5 : 1;
-      tokens.push({ token, exchType });
-    }
+    const tokens = Array.from(this.subscriptions.values(), (s) => s.info);
     if (tokens.length > 0) {
       this.sendSubscriptionFrame(tokens, 1);
     }
   }
 
   /**
-   * Parse SmartStream V2 binary frame (83 bytes Quote packet)
+   * Parse SmartStream V2 binary frame (51 bytes for LTP mode, 123 for Quote mode).
+   * Prices are little-endian int64 in paise.
    */
-  private static handleMessage(data: any): void {
-    try {
-      if (typeof data === 'string') {
-        if (data === 'pong') return;
-        const parsed = JSON.parse(data);
-        if (parsed?.data?.token && parsed?.data?.last_traded_price) {
-          this.emitTick(
-            parsed.data.token,
-            parseFloat(parsed.data.last_traded_price) / 100,
-            parseInt(parsed.data.volume || '0', 10),
-            Math.floor(Date.now() / 1000)
-          );
-        }
-        return;
-      }
+  public static handleMessage(data: any): void {
+    if (typeof data === 'string') {
+      if (data !== 'pong') console.warn('[AngelOne] SmartStream notice:', data.slice(0, 200));
+      return;
+    }
+    const buffer: Buffer = Buffer.isBuffer(data) ? data : Buffer.from(data);
+    if (buffer.length < 51) return;
 
-      const buffer: Buffer = Buffer.isBuffer(data) ? data : Buffer.from(data);
-      if (buffer.length < 51) return; // Minimum Quote packet
+    const exchType = buffer.readUInt8(1);
+    const token = buffer.toString('utf8', 2, 27).split('\0')[0].trim();
+    const subscription = this.subscriptions.get(`${exchType}:${token}`);
+    const price = Number(buffer.readBigInt64LE(43)) / 100;
+    if (!subscription || !(price > 0)) return;
 
-      const mode = buffer.readUInt8(0);
-      const exchType = buffer.readUInt8(1);
+    const exchangeMs = Number(buffer.readBigInt64LE(35));
+    const timestamp = Math.floor((exchangeMs > 0 ? exchangeMs : Date.now()) / 1000);
+    const hasQuote = buffer.length >= 123;
+    const paise = (offset: number) => (hasQuote ? Number(buffer.readBigInt64LE(offset)) / 100 : undefined);
 
-      // Token is 25 bytes null-padded string
-      const tokenStr = buffer.toString('utf8', 2, 27).replace(/\0/g, '').trim();
-
-      // Exchange Timestamp (8 bytes int64)
-      let exchangeTs = Math.floor(Date.now() / 1000);
-      try {
-        const tsMs = buffer.readBigInt64LE(35);
-        if (tsMs > 0n) exchangeTs = Number(tsMs / 1000n);
-      } catch {}
-
-      // LTP in paise (8 bytes int64 / 100)
-      let ltp = 0;
-      try {
-        const ltpPaise = buffer.readBigInt64LE(43);
-        ltp = Number(ltpPaise) / 100.0;
-      } catch {}
-
-      // Volume (8 bytes int64 at byte 67)
-      let volume = 0;
-      if (buffer.length >= 75) {
+    // Several app symbols can share one token (GOLD, GOLD 1KG), so notify each of them
+    for (const symbol of new Set(subscription.viewers.values())) {
+      const tick: AngelOneQuoteTick = {
+        token,
+        symbol,
+        exchange: subscription.info.exchange,
+        price: Number(price.toFixed(2)),
+        volume: hasQuote ? Number(buffer.readBigInt64LE(67)) : 0,
+        timestamp,
+        open: paise(91),
+        high: paise(99),
+        low: paise(107),
+        prevClose: paise(115),
+      };
+      for (const listener of this.listeners) {
         try {
-          volume = Number(buffer.readBigInt64LE(67));
+          listener(tick);
         } catch {}
       }
-
-      if (tokenStr && ltp > 0) {
-        this.emitTick(tokenStr, ltp, volume, exchangeTs);
-      }
-    } catch {}
+    }
   }
 
-  private static emitTick(token: string, ltp: number, volume: number, timestamp: number): void {
-    const info = this.tokenToSymbol.get(token);
-    const symbol = info ? info.symbol : token;
-    const exchange = info ? info.exchange : 'NSE';
-
-    const tick: AngelOneQuoteTick = {
-      token,
-      symbol,
-      exchange,
-      price: Number(ltp.toFixed(2)),
-      volume,
-      timestamp,
+  private static requestHeaders(): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': this.jwtToken || '',
+      'X-PrivateKey': config.angelOneApiKey,
+      'X-UserType': 'USER',
+      'X-SourceID': 'WEB',
+      'X-ClientLocalIP': '127.0.0.1',
+      'X-ClientPublicIP': '127.0.0.1',
+      'X-MACAddress': '00:00:00:00:00:00',
     };
+  }
 
-    for (const listener of this.listeners) {
-      try {
-        listener(tick);
-      } catch {}
+  /** The quote API accepts 50 tokens per call at one call per second. */
+  private static quoteBatcher = new Batcher<AngelOneQuote>(
+    (keys) => AngelOneService.fetchQuotes(keys), 50, 50, 1000
+  );
+
+  /** Real-time snapshot over REST; null when the instrument or session is unavailable. */
+  public static async getQuote(symbol: string): Promise<AngelOneQuote | null> {
+    const info = this.resolveToken(symbol);
+    if (!info || !this.hasSession()) return null;
+    return this.quoteBatcher.load(`${info.exchange}:${info.token}`);
+  }
+
+  private static async fetchQuotes(keys: string[]): Promise<Map<string, AngelOneQuote>> {
+    const exchangeTokens: Record<string, string[]> = {};
+    for (const key of keys) {
+      const [exchange, token] = key.split(':');
+      (exchangeTokens[exchange] ||= []).push(token);
     }
+    const res = await fetch('https://apiconnect.angelone.in/rest/secure/angelbroking/market/v1/quote/', {
+      method: 'POST',
+      headers: this.requestHeaders(),
+      body: JSON.stringify({ mode: 'FULL', exchangeTokens }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.status === 401 || res.status === 403) this.jwtToken = null; // renewed by the keep-alive
+    const json = (await res.json()) as any;
+    const out = new Map<string, AngelOneQuote>();
+    for (const q of json?.data?.fetched ?? []) {
+      const price = Number(q.ltp);
+      if (!(price > 0)) continue;
+      const tradedAt = Date.parse(`${String(q.exchFeedTime || '').replace(/-/g, ' ')} GMT+0530`);
+      out.set(`${q.exchange}:${q.symbolToken}`, {
+        price,
+        change: Number(q.netChange) || 0,
+        changePercent: Number(q.percentChange) || 0,
+        open: Number(q.open) || price,
+        high: Number(q.high) || price,
+        low: Number(q.low) || price,
+        volume: Number(q.tradeVolume) || 0,
+        bid: Number(q.depth?.buy?.[0]?.price) || undefined,
+        ask: Number(q.depth?.sell?.[0]?.price) || undefined,
+        timestamp: Math.floor((Number.isFinite(tradedAt) ? tradedAt : Date.now()) / 1000),
+      });
+    }
+    return out;
   }
 
   /**
@@ -564,62 +720,35 @@ export class AngelOneService {
     const tokenInfo = this.resolveToken(symbol);
     if (!tokenInfo) return null;
 
-    let smartInterval = 'FIFTEEN_MINUTE';
-    let chunkSeconds = 30 * 86400; // 30 days max for intraday
-
-    switch (interval.toLowerCase()) {
-      case '1m':
-        smartInterval = 'ONE_MINUTE';
-        chunkSeconds = 30 * 86400;
-        break;
-      case '5m':
-        smartInterval = 'FIVE_MINUTE';
-        chunkSeconds = 60 * 86400;
-        break;
-      case '15m':
-        smartInterval = 'FIFTEEN_MINUTE';
-        chunkSeconds = 90 * 86400;
-        break;
-      case '30m':
-        smartInterval = 'THIRTY_MINUTE';
-        chunkSeconds = 90 * 86400;
-        break;
-      case '1h':
-        smartInterval = 'ONE_HOUR';
-        chunkSeconds = 180 * 86400;
-        break;
-      case '1d':
-        smartInterval = 'ONE_DAY';
-        chunkSeconds = 365 * 86400;
-        break;
-      default:
-        smartInterval = 'FIFTEEN_MINUTE';
-        chunkSeconds = 90 * 86400;
-    }
+    // Angel One interval name and the most days it returns per request
+    const intervals: Record<string, [string, number]> = {
+      '1m': ['ONE_MINUTE', 30],
+      '5m': ['FIVE_MINUTE', 100],
+      '15m': ['FIFTEEN_MINUTE', 200],
+      '30m': ['THIRTY_MINUTE', 200],
+      '1h': ['ONE_HOUR', 400],
+      '1d': ['ONE_DAY', 2000],
+    };
+    if (!intervals[interval]) return null;
+    const [smartInterval, maxDays] = intervals[interval];
+    const chunkSeconds = maxDays * 86400;
+    // The API reads and writes exchange-local (IST) times
+    const toIst = (ts: number) =>
+      new Date((ts + IST_OFFSET) * 1000).toISOString().replace('T', ' ').substring(0, 16);
 
     const allCandles: AngelOneHistoricalCandle[] = [];
     let currentFrom = fromTimestamp;
 
     while (currentFrom < toTimestamp) {
       const currentTo = Math.min(currentFrom + chunkSeconds, toTimestamp);
-      const fromStr = new Date(currentFrom * 1000).toISOString().replace('T', ' ').substring(0, 16);
-      const toStr = new Date(currentTo * 1000).toISOString().replace('T', ' ').substring(0, 16);
+      const fromStr = toIst(currentFrom);
+      const toStr = toIst(currentTo);
 
       try {
         const url = 'https://apiconnect.angelone.in/rest/secure/angelbroking/historical/v1/getCandleData';
         const res = await fetch(url, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'Authorization': this.jwtToken,
-            'X-PrivateKey': config.angelOneApiKey,
-            'X-UserType': 'USER',
-            'X-SourceID': 'WEB',
-            'X-ClientLocalIP': '127.0.0.1',
-            'X-ClientPublicIP': '127.0.0.1',
-            'X-MACAddress': '00:00:00:00:00:00',
-          },
+          headers: this.requestHeaders(),
           body: JSON.stringify({
             exchange: tokenInfo.exchange,
             symboltoken: tokenInfo.token,

@@ -41,7 +41,7 @@ void main() {
 
     // Verify user entered dashboard with Demo Mode banner
     expect(find.text('DEMO MODE'), findsOneWidget);
-    expect(find.text('Simulated Ticker Stream'), findsOneWidget);
+    expect(find.text('Live Ticker Stream'), findsOneWidget);
   });
 }
 

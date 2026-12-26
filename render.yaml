@@ -39,4 +39,4 @@ services:
       - key: ALPHA_VANTAGE_API_KEY
         sync: false
       - key: BINANCE_WS_URL
-        value: "wss://stream.binance.com:9443/ws"
+        value: "wss://data-stream.binance.vision/ws"

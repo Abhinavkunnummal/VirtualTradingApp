@@ -822,8 +822,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
               candles: candlesAsync.valueOrNull ?? [],
               currentPrice: ltp,
               currencySymbol: currency,
-              isLoading: candlesAsync.isLoading,
-              errorMessage: candlesAsync.hasError ? candlesAsync.error.toString() : null,
+              isLoading: candlesAsync.isLoading && !candlesAsync.hasValue,
+              errorMessage: candlesAsync.hasError && !candlesAsync.hasValue ? candlesAsync.error.toString() : null,
               selectedInterval: interval,
               onIntervalChanged: (newInterval) {
                 ref.read(selectedCandleIntervalProvider.notifier).state = newInterval;

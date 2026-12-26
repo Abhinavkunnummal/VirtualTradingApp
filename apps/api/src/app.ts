@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { config } from './config';
 import { AngelOneService } from './modules/market-data/angelOne.service';
+import { isBinanceReachable } from './modules/market-data/quoteProviders';
 import { errorHandler } from './middleware/errorHandler';
 import { authRouter } from './modules/auth/auth.routes';
 import { paperAccountRouter } from './modules/paper-accounts/paperAccount.routes';
@@ -20,6 +21,9 @@ import { tradingViewRouter } from './modules/market-data/tradingView.routes';
 
 export function createApp(): express.Application {
   const app = express();
+
+  // The host's proxy fronts every request; without this all users share one rate-limit bucket
+  app.set('trust proxy', 1);
 
   // Security Middleware
   app.use(helmet({ contentSecurityPolicy: false }));
@@ -56,12 +60,12 @@ export function createApp(): express.Application {
     const dbStatus = mongoState === 1 ? 'connected' : (mongoState === 2 ? 'connecting' : 'disconnected');
 
     const angelOneConfigured = AngelOneService.isConfigured();
-    const angelOneConnected = AngelOneService.isConnected();
+    const angelOneConnected = AngelOneService.hasSession();
     const angelOneStatus = angelOneConnected ? 'connected' : (angelOneConfigured ? 'connecting' : 'not configured');
 
-    const binanceStatus = 'connected';
-    const finnhubStatus = config.finnhubApiKey ? 'connected' : 'delayed';
-    const twelveDataStatus = config.twelveDataApiKey ? 'connected' : 'not configured';
+    const binanceStatus = isBinanceReachable() ? 'connected' : 'unreachable';
+    const finnhubStatus = config.finnhubApiKey ? 'configured' : 'delayed';
+    const twelveDataStatus = config.twelveDataApiKey ? 'configured' : 'not configured';
     const alphaVantageStatus = config.alphaVantageApiKey ? 'configured' : 'not configured';
 
     res.status(200).json({

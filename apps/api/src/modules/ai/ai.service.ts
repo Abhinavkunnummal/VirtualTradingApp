@@ -1,5 +1,6 @@
 import { PaperAccount, Holding, Instrument } from '../../models';
 import { MarketDataService } from '../market-data/marketData.service';
+import { RealtimeMarketService } from '../market-data/realtimeMarket.service';
 
 export interface ConceptExplanation {
   concept: string;
@@ -307,7 +308,9 @@ export class AiAssistantService {
 
     for (const h of holdings) {
       const quote = MarketDataService.getQuote(h.symbol);
-      const ltp = quote?.price ?? h.averageCost;
+      const ltp = (process.env.NODE_ENV === 'test'
+        ? quote?.price
+        : await RealtimeMarketService.getRealPrice(h.symbol)) ?? h.averageCost;
       const val = parseFloat((h.quantity * ltp).toFixed(2));
       investedValue += val;
 

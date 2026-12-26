@@ -32,7 +32,31 @@ final paperAccountProvider = FutureProvider<PaperAccountModel>((ref) async {
 final portfolioProvider = StateNotifierProvider<PortfolioNotifier, AsyncValue<PortfolioModel>>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   final authState = ref.watch(authProvider);
-  return PortfolioNotifier(apiClient: apiClient, isDemo: authState.isDemoMode);
+  final notifier = PortfolioNotifier(apiClient: apiClient, isDemo: authState.isDemoMode);
+
+  // Revalue holdings on every live tick, and stream the symbols that are held.
+  ref.listen<Map<String, LiveQuote>>(
+    liveQuotesProvider,
+    (_, quotes) => notifier.updateWithLiveQuotes(quotes),
+  );
+  var heldKey = '';
+  final removeListener = notifier.addListener((portfolio) {
+    final symbols = portfolio.valueOrNull?.holdings.map((h) => h.symbol).toSet();
+    if (symbols == null) return;
+    final key = symbols.join(',');
+    if (key == heldKey) return;
+    heldKey = key;
+    // Deferred: providers may not be modified while another one is building.
+    Future.microtask(() {
+      if (!notifier.mounted) return;
+      final ticker = ref.read(liveQuotesProvider.notifier);
+      ticker.pinSymbols(symbols);
+      notifier.updateWithLiveQuotes(ref.read(liveQuotesProvider));
+    });
+  });
+  ref.onDispose(removeListener);
+
+  return notifier;
 });
 
 class PortfolioNotifier extends StateNotifier<AsyncValue<PortfolioModel>> {
@@ -239,8 +263,7 @@ class PortfolioNotifier extends StateNotifier<AsyncValue<PortfolioModel>> {
     if (current == null || liveQuotes.isEmpty) return;
 
     bool changed = false;
-    double newInvested = 0;
-    double newCurrentValue = 0;
+    double valueDelta = 0;
 
     final updatedHoldings = current.holdings.map((h) {
       final symKey = h.symbol.toUpperCase();
@@ -251,15 +274,15 @@ class PortfolioNotifier extends StateNotifier<AsyncValue<PortfolioModel>> {
       final pnl = currentVal - invested;
       final pnlPct = invested > 0 ? (pnl / invested) * 100 : 0.0;
 
-      if ((ltp - h.ltp).abs() > 0.001) changed = true;
-
-      newInvested += invested;
-      newCurrentValue += currentVal;
+      if (ltp == h.ltp) return h;
+      changed = true;
+      valueDelta += h.quantity * (ltp - h.ltp);
 
       return HoldingModel(
         id: h.id,
         symbol: h.symbol,
         exchange: h.exchange,
+        product: h.product,
         quantity: h.quantity,
         averageBuyPrice: h.averageBuyPrice,
         ltp: ltp,
@@ -267,11 +290,13 @@ class PortfolioNotifier extends StateNotifier<AsyncValue<PortfolioModel>> {
         currentValue: currentVal,
         unrealizedPnl: pnl,
         unrealizedPnlPercent: double.parse(pnlPct.toStringAsFixed(2)),
+        stopLoss: h.stopLoss,
+        targetPrice: h.targetPrice,
       );
     }).toList();
 
     if (changed) {
-      final totalVal = current.availableCash + newCurrentValue;
+      final totalVal = current.totalPortfolioValue + valueDelta;
       final totalPnl = totalVal - current.startingCapital;
       final totalPnlPct = current.startingCapital > 0 ? (totalPnl / current.startingCapital) * 100 : 0.0;
 
@@ -279,7 +304,7 @@ class PortfolioNotifier extends StateNotifier<AsyncValue<PortfolioModel>> {
         PortfolioModel(
           totalPortfolioValue: totalVal,
           availableCash: current.availableCash,
-          investedValue: newInvested,
+          investedValue: current.investedValue,
           startingCapital: current.startingCapital,
           totalPnl: totalPnl,
           totalPnlPercent: double.parse(totalPnlPct.toStringAsFixed(2)),

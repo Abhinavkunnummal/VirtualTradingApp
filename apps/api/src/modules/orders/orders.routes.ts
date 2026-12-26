@@ -345,12 +345,7 @@ const getPositionsHandler = async (req: AuthenticatedRequest, res: Response, nex
       holdings.map(async (h) => {
         let ltp = h.averageCost;
         if (process.env.NODE_ENV !== 'test') {
-          const live = await RealtimeMarketService.getLiveQuote(h.symbol).catch(() => null);
-          if (live && live.price > 0) ltp = live.price;
-          else {
-            const symQuote = MarketDataService.getQuote(h.symbol);
-            if (symQuote && symQuote.price > 0) ltp = symQuote.price;
-          }
+          ltp = (await RealtimeMarketService.getRealPrice(h.symbol)) ?? h.averageCost;
         }
         const invested = parseFloat((h.quantity * h.averageCost).toFixed(2));
         const current = parseFloat((h.quantity * ltp).toFixed(2));
@@ -444,8 +439,11 @@ ordersRouter.get('/summary/pnl', requireAuth, async (req: AuthenticatedRequest, 
     let totalUnrealizedPnl = 0;
     for (const h of holdings) {
       let ltp = h.averageCost;
-      const symQuote = MarketDataService.getQuote(h.symbol);
-      if (symQuote && symQuote.price > 0) ltp = symQuote.price;
+      if (process.env.NODE_ENV === 'test') {
+        ltp = MarketDataService.getQuote(h.symbol)?.price || h.averageCost;
+      } else {
+        ltp = (await RealtimeMarketService.getRealPrice(h.symbol)) ?? h.averageCost;
+      }
       totalUnrealizedPnl += (ltp - h.averageCost) * h.quantity;
     }
 

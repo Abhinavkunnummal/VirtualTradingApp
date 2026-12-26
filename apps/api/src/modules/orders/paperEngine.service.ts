@@ -37,6 +37,13 @@ export interface FeeBreakdown {
 }
 
 export class PaperTradingEngine {
+  /** Orders must never fill at a simulator-generated price when a live feed is expected. */
+  private static assertRealPrice(quote: MarketQuote): void {
+    if (process.env.NODE_ENV !== 'test' && quote.status === 'SIMULATED') {
+      throw new Error(`No live price is available for ${quote.symbol} right now. Please try again shortly.`);
+    }
+  }
+
   /**
    * Calculates realistic simulated fees, slippage, and execution price.
    */
@@ -110,6 +117,7 @@ export class PaperTradingEngine {
     if (!quote) {
       throw new Error(`Symbol ${params.symbol} not available in market master or live feed.`);
     }
+    this.assertRealPrice(quote);
 
     // Validate quantity and asset class rules
     const cleanSym = params.symbol.toUpperCase().trim();
@@ -375,7 +383,7 @@ export class PaperTradingEngine {
       fees: feeInfo.totalFeesAndTaxes,
       slippage: feeInfo.slippage,
       isSimulated: true,
-      priceSource: 'SIMULATED_TICK_ENGINE',
+      priceSource: quote.status === 'SIMULATED' ? 'SIMULATED_TICK_ENGINE' : `${quote.status}_MARKET_FEED`,
       timestamp: new Date(),
     });
 
@@ -855,6 +863,7 @@ export class PaperTradingEngine {
     if (!quote) {
       quote = MarketDataService.getQuote(cleanSymbol);
     }
+    if (quote) this.assertRealPrice(quote);
     const effectiveQuote: MarketQuote = quote || {
       symbol: cleanSymbol,
       name: cleanSymbol,
