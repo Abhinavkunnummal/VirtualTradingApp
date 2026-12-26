@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { config } from '../../config';
 import { Batcher } from './quoteProviders';
+import { settleOnFailure } from './socketGuard';
 
 export interface AngelOneQuoteTick {
   token: string;
@@ -490,6 +491,7 @@ export class AngelOneService {
           this.scheduleReconnect();
         }
       };
+      settleOnFailure(ws);
     } catch (e) {
       this.ws = null;
       this.isConnectingWs = false;

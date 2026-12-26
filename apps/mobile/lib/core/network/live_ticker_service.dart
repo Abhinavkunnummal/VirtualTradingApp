@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import 'package:tradeverse_mobile/core/constants/api_constants.dart';
@@ -211,6 +211,21 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
     }
   }
 
+  /// Use a renewed token for the next connection, without dropping the current one.
+  void setAuthToken(String token) {
+    _authToken = token;
+    _socket?.io.options?['auth'] = {'token': token};
+  }
+
+  /// True while the first prices are overdue, typically because the server is waking up.
+  final ValueNotifier<bool> isWaitingForServer = ValueNotifier<bool>(false);
+  Timer? _waitingTimer;
+
+  void _markServerResponding() {
+    _waitingTimer?.cancel();
+    if (isWaitingForServer.value) isWaitingForServer.value = false;
+  }
+
   /// Subscribe to instruments opened by the user, including searched symbols.
   void trackSymbol(String symbol) => trackSymbols([symbol]);
 
@@ -263,6 +278,10 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
   }
 
   void _startPollingFallback() {
+    _waitingTimer = Timer(const Duration(seconds: 4), () {
+      if (state.isEmpty) isWaitingForServer.value = true;
+    });
+
     // Initial fetch immediately
     _fetchLiveQuotes();
 
@@ -303,6 +322,7 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
           }
           state = updated;
           _lastFetchAt = DateTime.now();
+          _markServerResponding();
 
           // Keep live candle formation active even on HTTP fallback / during socket reconnect
           if (_socket?.connected != true &&
@@ -341,6 +361,7 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
 
   void _updateQuote(LiveQuote quote) {
     if (quote.symbol.isEmpty || quote.price <= 0) return;
+    _markServerResponding();
     state = {
       ...state,
       quote.symbol: quote,
@@ -350,6 +371,8 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
   @override
   void dispose() {
     _pollingTimer?.cancel();
+    _waitingTimer?.cancel();
+    isWaitingForServer.dispose();
     _socket?.dispose();
     super.dispose();
   }

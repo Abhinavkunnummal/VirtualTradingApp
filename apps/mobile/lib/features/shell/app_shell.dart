@@ -1,7 +1,9 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/network/live_ticker_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
@@ -78,7 +80,12 @@ class _AppShellState extends State<AppShell> {
         _handleBackPress();
       },
       child: Scaffold(
-        body: widget.navigationShell,
+        body: Column(
+          children: [
+            const _ServerWakingBanner(),
+            Expanded(child: widget.navigationShell),
+          ],
+        ),
         bottomNavigationBar: Container(
           decoration: BoxDecoration(
             color: AppColors.surfaceLow.withOpacity(0.95),
@@ -238,6 +245,46 @@ class _NavBarItem extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Explains empty prices while the hosted server wakes from idle.
+class _ServerWakingBanner extends ConsumerWidget {
+  const _ServerWakingBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: ref.watch(liveQuotesProvider.notifier).isWaitingForServer,
+      builder: (context, waiting, _) {
+        if (!waiting) return const SizedBox.shrink();
+        return Material(
+          color: AppColors.surfaceContainer,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryBrand),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Connecting to live prices. The server can take up to a minute to wake up.',
+                      style: AppTypography.labelSm,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

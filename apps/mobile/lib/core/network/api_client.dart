@@ -7,6 +7,7 @@ class ApiClient {
   late final Dio dio;
   final TokenStorage tokenStorage;
   void Function()? onSessionExpired;
+  void Function(String accessToken)? onTokenRefreshed;
 
   ApiClient({
     required this.tokenStorage,
@@ -38,56 +39,83 @@ class ApiClient {
           return handler.next(options);
         },
         onError: (DioException error, handler) async {
-          // If 401 Unauthorized, attempt refresh session once
-          if (error.response?.statusCode == 401 &&
-              !error.requestOptions.path.contains('/auth/')) {
-            // Guard: Do not trigger session-expired logout if the request was never authenticated!
-            final authHeader = error.requestOptions.headers['Authorization'] as String?;
-            if (authHeader == null || !authHeader.startsWith('Bearer ')) {
-              return handler.next(error);
-            }
-
-            final refreshToken = await tokenStorage.getRefreshToken();
-            if (refreshToken != null && refreshToken.isNotEmpty) {
-              try {
-                final refreshResponse = await dio.post<Map<String, dynamic>>(
-                  ApiConstants.refresh,
-                  data: {'refreshToken': refreshToken},
-                  options: Options(headers: {'Authorization': null}),
-                );
-
-                if (refreshResponse.statusCode == 200 &&
-                    refreshResponse.data?['success'] == true) {
-                  final newAccess = refreshResponse.data!['accessToken'] as String;
-                  final newRefresh = refreshResponse.data!['refreshToken'] as String;
-                  await tokenStorage.saveTokens(
-                    accessToken: newAccess,
-                    refreshToken: newRefresh,
-                  );
-                  setAuthToken(newAccess);
-
-                  // Retry the original request
-                  final clonedRequest = error.requestOptions;
-                  clonedRequest.headers['Authorization'] = 'Bearer $newAccess';
-                  final retryResponse = await dio.fetch<dynamic>(clonedRequest);
-                  return handler.resolve(retryResponse);
-                }
-              } catch (_) {
-                // Refresh failed; clear session and notify
-                await tokenStorage.clearTokens();
-                clearAuthToken();
-                onSessionExpired?.call();
-              }
-            } else {
-              await tokenStorage.clearTokens();
-              clearAuthToken();
-              onSessionExpired?.call();
-            }
+          final request = error.requestOptions;
+          if (error.response?.statusCode != 401 ||
+              _isCredentialRequest(request.path) ||
+              request.extra['authRetried'] == true) {
+            return handler.next(error);
           }
-          return handler.next(error);
+
+          // Guard: Do not trigger session-expired logout if the request was never authenticated!
+          final authHeader = request.headers['Authorization'] as String?;
+          if (authHeader == null || !authHeader.startsWith('Bearer ')) {
+            return handler.next(error);
+          }
+
+          try {
+            // Another request may have renewed the token while this one was in flight
+            var token = await tokenStorage.getAccessToken();
+            if (token == null || token.isEmpty || authHeader == 'Bearer $token') {
+              token = await _refreshSession();
+            }
+            if (token == null) return handler.next(error);
+
+            request.headers['Authorization'] = 'Bearer $token';
+            request.extra['authRetried'] = true;
+            return handler.resolve(await dio.fetch<dynamic>(request));
+          } on DioException catch (retryError) {
+            // Offline or server asleep: report that, and keep the session
+            return handler.next(retryError);
+          } catch (_) {
+            // Never leave the request hanging, e.g. when secure storage fails
+            return handler.next(error);
+          }
         },
       ),
     );
+  }
+
+  /// Requests that present credentials themselves; a 401 there is final.
+  static bool _isCredentialRequest(String path) =>
+      path.contains(ApiConstants.login) ||
+      path.contains(ApiConstants.register) ||
+      path.contains(ApiConstants.refresh) ||
+      path.contains(ApiConstants.logout);
+
+  Future<String?>? _refreshInFlight;
+
+  /// Renews the session once, however many requests fail together. Refresh tokens are
+  /// single use: sending one twice makes the server revoke every session of the user.
+  Future<String?> _refreshSession() => _refreshInFlight ??=
+      _performRefresh().whenComplete(() => _refreshInFlight = null);
+
+  /// Returns the new access token, or null when the server rejected the session.
+  /// Throws a [DioException] when the server could not be reached.
+  Future<String?> _performRefresh() async {
+    final refreshToken = await tokenStorage.getRefreshToken();
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      try {
+        final response = await dio.post<Map<String, dynamic>>(
+          ApiConstants.refresh,
+          data: {'refreshToken': refreshToken},
+          options: Options(headers: {'Authorization': ''}),
+        );
+        final access = response.data?['accessToken'] as String?;
+        final refresh = response.data?['refreshToken'] as String?;
+        if (access != null && refresh != null) {
+          await tokenStorage.saveTokens(accessToken: access, refreshToken: refresh);
+          setAuthToken(access);
+          onTokenRefreshed?.call(access);
+          return access;
+        }
+      } on DioException catch (e) {
+        if (e.response?.statusCode != 401) rethrow;
+      }
+    }
+    await tokenStorage.clearTokens();
+    clearAuthToken();
+    onSessionExpired?.call();
+    return null;
   }
 
   void setAuthToken(String token) {
@@ -102,11 +130,30 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? queryParameters,
   }) async {
-    try {
-      return await dio.get<T>(path, queryParameters: queryParameters);
-    } on DioException catch (e) {
-      throw ApiException.fromDioError(e);
+    for (var attempt = 1;; attempt++) {
+      try {
+        return await dio.get<T>(path, queryParameters: queryParameters);
+      } on DioException catch (e) {
+        if (attempt >= _maxGetAttempts || !_isServerWaking(e)) {
+          throw ApiException.fromDioError(e);
+        }
+        await Future<void>.delayed(Duration(seconds: attempt * 2));
+      }
     }
+  }
+
+  static const int _maxGetAttempts = 3;
+
+  /// The hosted server sleeps when idle and takes up to a minute to wake. Until then
+  /// requests time out or its proxy answers 502-504 without our JSON body.
+  static bool _isServerWaking(DioException e) {
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout) {
+      return true;
+    }
+    final status = e.response?.statusCode;
+    return (status == 502 || status == 503 || status == 504) &&
+        e.response?.data is! Map;
   }
 
   Future<Response<T>> post<T>(
