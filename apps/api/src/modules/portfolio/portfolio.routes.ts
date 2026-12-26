@@ -2,7 +2,6 @@ import express, { Response } from 'express';
 import { requireAuth, AuthenticatedRequest } from '../../middleware/auth.middleware';
 import { PaperAccount, Holding, Order } from '../../models';
 import { RealtimeMarketService } from '../market-data/realtimeMarket.service';
-import { MarketDataService } from '../market-data/marketData.service';
 
 export const portfolioRouter = express.Router();
 
@@ -34,13 +33,7 @@ portfolioRouter.get('/', requireAuth, async (req: AuthenticatedRequest, res: Res
       holdings.map(async (h) => {
         let ltp = MOCK_PRICES[h.symbol] || h.averageCost;
         if (process.env.NODE_ENV !== 'test') {
-          const liveQuote = await RealtimeMarketService.getLiveQuote(h.symbol).catch(() => null);
-          if (liveQuote) {
-            ltp = liveQuote.price;
-          } else {
-            const symQuote = MarketDataService.getQuote(h.symbol);
-            if (symQuote) ltp = symQuote.price;
-          }
+          ltp = (await RealtimeMarketService.getRealPrice(h.symbol)) ?? h.averageCost;
         }
         const invested = h.quantity * h.averageCost;
         const current = h.quantity * ltp;
@@ -55,7 +48,10 @@ portfolioRouter.get('/', requireAuth, async (req: AuthenticatedRequest, res: Res
           symbol: h.symbol,
           exchange: h.exchange,
           quantity: h.quantity,
+          product: h.product || 'CNC',
           averageBuyPrice: h.averageCost,
+          stopLoss: h.stopLossPrice || null,
+          targetPrice: h.targetPrice || null,
           ltp,
           investedValue: invested,
           currentValue: current,

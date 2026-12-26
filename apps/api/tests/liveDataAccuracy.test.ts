@@ -1,0 +1,95 @@
+import {
+  ChartStreamService,
+  aggregateCandleTick,
+  getIntervalStartTime,
+  normalizeInterval,
+  toBinanceStream,
+} from '../src/modules/market-data/chartStream.service';
+import { clampToSession, isBeforeOpen, usEasternOffset } from '../src/modules/market-data/marketSession';
+import { Batcher, parseYahooMeta, roundPrice } from '../src/modules/market-data/quoteProviders';
+import { RealtimeMarketService } from '../src/modules/market-data/realtimeMarket.service';
+import { SocketService } from '../src/services/socket.service';
+
+const utc = (iso: string) => Date.parse(iso) / 1000;
+
+describe('Live data accuracy', () => {
+  it('keeps precision for sub-dollar prices', () => {
+    expect(roundPrice(0.049084321)).toBe(0.0490843);
+    expect(roundPrice(0.0000039)).toBe(0.0000039);
+    expect(roundPrice(48882.978)).toBe(48882.98);
+  });
+
+  it('does not mistake stocks for crypto pairs', () => {
+    expect(RealtimeMarketService.canonicalizeSymbol('SOLARINDS')).toBe('SOLARINDS');
+    expect(RealtimeMarketService.canonicalizeSymbol('SOL')).toBe('SOL/USDT');
+    expect(RealtimeMarketService.canonicalizeSymbol('PEPEUSDT')).toBe('PEPE/USDT');
+  });
+
+  it('keeps monthly and minute intervals apart', () => {
+    expect(normalizeInterval('1M')).toBe('1mo');
+    expect(normalizeInterval('1m')).toBe('1m');
+    expect(toBinanceStream('BTC/USDT', '1M')).toBe('btcusdt@kline_1M');
+  });
+
+  it('aligns ticks to the bars of the existing series', () => {
+    const open = utc('2026-12-24T03:45:00Z'); // 09:15 IST
+    expect(getIntervalStartTime(utc('2026-12-24T05:00:00Z'), '1h', open)).toBe(utc('2026-12-24T04:45:00Z'));
+    expect(getIntervalStartTime(utc('2026-12-24T09:30:00Z'), '1d', open)).toBe(open);
+    const month = utc('2026-11-30T18:30:00Z'); // 1 December IST
+    expect(getIntervalStartTime(utc('2026-12-24T09:30:00Z'), '1mo', month)).toBe(month);
+    expect(getIntervalStartTime(utc('2027-01-04T09:30:00Z'), '1mo', month)).toBe(utc('2027-01-01T00:00:00Z'));
+  });
+
+  it('extends the current daily bar rather than opening a second one', () => {
+    const bar = { time: utc('2026-12-24T03:45:00Z'), open: 1230, high: 1235, low: 1223, close: 1225, volume: 10 };
+    const { candle, isNewCandle } = aggregateCandleTick(bar, 1240, 5, utc('2026-12-24T09:00:00Z'), '1d');
+    expect(isNewCandle).toBe(false);
+    expect(candle).toEqual({ ...bar, high: 1240, close: 1240, volume: 15 });
+  });
+
+  it('handles session boundaries and US daylight saving', () => {
+    expect(clampToSession('NSE', utc('2026-12-24T10:08:07Z'))).toBe(utc('2026-12-24T09:59:59Z'));
+    expect(clampToSession('NSE', utc('2026-12-24T08:00:00Z'))).toBe(utc('2026-12-24T08:00:00Z'));
+    expect(isBeforeOpen('NSE', utc('2026-12-24T03:40:00Z'))).toBe(true);
+    expect(clampToSession('CRYPTO', 123)).toBe(123);
+    expect(usEasternOffset(utc('2026-12-24T12:00:00Z'))).toBe(-5 * 3600);
+    expect(usEasternOffset(utc('2026-07-01T12:00:00Z'))).toBe(-4 * 3600);
+  });
+
+  it('derives the change from the reported percentage when previousClose is wrong', () => {
+    const quote = parseYahooMeta({
+      regularMarketPrice: 101, regularMarketChangePercent: 1, previousClose: 101, regularMarketTime: 5,
+    });
+    expect(quote?.change).toBeCloseTo(1);
+  });
+
+  it('batches lookups and resolves unknown keys to null', async () => {
+    const run = jest.fn(async (keys: string[]) => new Map(keys.filter((k) => k !== 'x').map((k) => [k, k + '!'])));
+    const batcher = new Batcher<string>(run, 2, 1);
+    expect(await Promise.all(['a', 'b', 'a', 'x'].map((k) => batcher.load(k)))).toEqual(['a!', 'b!', 'a!', null]);
+    expect(run.mock.calls.map(([keys]) => keys)).toEqual([['a', 'b'], ['x']]);
+  });
+
+  it('never streams simulated prices to a chart and stops at stale trades', async () => {
+    ChartStreamService.resetForTesting();
+    const emit = jest.fn();
+    jest.spyOn(SocketService, 'getIO').mockReturnValue({ to: () => ({ emit }) } as any);
+    const quote = jest.spyOn(RealtimeMarketService, 'getLiveQuote');
+    quote.mockResolvedValue({ price: 5, status: 'SIMULATED', timestamp: new Date().toISOString() } as any);
+    const socket = { id: 's', join: jest.fn(), leave: jest.fn(), emit: jest.fn() } as any;
+    ChartStreamService.handleSubscribe(socket, { symbol: 'RELIANCE', interval: '5m' });
+    await ChartStreamService.pollSingleNonCrypto('RELIANCE');
+    expect(emit).not.toHaveBeenCalled();
+
+    const at = (iso: string, price: number) => ({ price, volume: 100, status: 'DELAYED', timestamp: iso } as any);
+    quote.mockResolvedValue(at('2026-12-24T08:01:00.000Z', 1228));
+    await ChartStreamService.pollSingleNonCrypto('RELIANCE');
+    quote.mockResolvedValue(at('2026-12-24T07:00:00.000Z', 900));
+    await ChartStreamService.pollSingleNonCrypto('RELIANCE');
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls[0][1]).toMatchObject({ close: 1228, delayed: true, time: utc('2026-12-24T08:00:00Z') });
+
+    jest.restoreAllMocks();
+    ChartStreamService.resetForTesting();
+  });
+});

@@ -10,6 +10,7 @@ import '../../../core/network/live_ticker_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_shimmer.dart';
+import '../../../shared/widgets/error_state_widget.dart';
 import '../../markets/domain/market_models.dart';
 import '../../portfolio/domain/portfolio_models.dart';
 import '../../portfolio/presentation/providers/portfolio_provider.dart';
@@ -94,6 +95,14 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
         onReconnect: _onSocketReconnect,
       );
       _liveQuotesNotifier?.addChartTickListener(_onChartTick);
+
+      // Candles kept alive by another screen may be old; start from fresh history.
+      final cached = ref.read(candlesProvider(CandleQuery(
+        symbol: instrument.symbol,
+        interval: interval,
+        range: ref.read(selectedHistoryRangeProvider),
+      )));
+      if (!isTest && cached.hasValue) _onSocketReconnect();
     });
   }
 
@@ -194,7 +203,9 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
     final interval = ref.read(selectedCandleIntervalProvider);
     final range = ref.read(selectedHistoryRangeProvider);
 
-    // Re-fetch latest candles after network reconnect
+    // Re-fetch latest candles after network reconnect, and let the refreshed
+    // history reach the WebView even though the query itself is unchanged.
+    _lastSyncedQueryKey = null;
     ref.invalidate(candlesProvider(CandleQuery(
       symbol: instrument.symbol,
       interval: interval,
@@ -211,6 +222,14 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
       return;
     }
 
+    // A tick still in flight for the previous interval would corrupt this chart.
+    final tickInterval = data['interval'] as String?;
+    if (tickInterval != null &&
+        _normalizeInterval(tickInterval) !=
+            _normalizeInterval(ref.read(selectedCandleIntervalProvider))) {
+      return;
+    }
+
     final delayed = data['delayed'] == true;
     if (_isDelayed != delayed) {
       setState(() => _isDelayed = delayed);
@@ -224,6 +243,10 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
       _triggerPricePulse(close);
     }
   }
+
+  /// '1M' is one month and '1m' one minute; the server reports months as '1mo'.
+  static String _normalizeInterval(String interval) =>
+      interval == '1M' ? '1mo' : interval.toLowerCase();
 
   bool _isMatchingSymbol(String a, String b) {
     final cleanA = a.toUpperCase().replaceAll(RegExp(r'[\/\-_]'), '').replaceFirst(RegExp(r'USDT$|USD$'), '');
@@ -585,7 +608,9 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
     // When candles finish loading, sync to webview only when query changes (prevents zoom/stretch jumps)
     final currentQueryKey = '${instrument.symbol}_${interval}_$range';
     candlesAsync.whenData((candlesList) {
-      if (_lastSyncedQueryKey != currentQueryKey && candlesList.isNotEmpty) {
+      if (!candlesAsync.isLoading &&
+          _lastSyncedQueryKey != currentQueryKey &&
+          candlesList.isNotEmpty) {
         _lastSyncedQueryKey = currentQueryKey;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _syncCandlesToWebView();
@@ -667,7 +692,7 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                             final isDelayed = _isDelayed || liveQuote?.status == 'DELAYED';
                             final isLive = liveQuote?.status == 'LIVE' || (!isDelayed && (candlesAsync.valueOrNull?.isNotEmpty ?? false) && !instrument.isSimulated);
 
-                            final badgeText = isDelayed ? 'DELAYED 15m' : (isLive ? 'LIVE' : 'SIMULATED');
+                            final badgeText = isDelayed ? 'DELAYED' : (isLive ? 'LIVE' : 'SIMULATED');
                             final badgeColor = isDelayed ? AppColors.warning : (isLive ? AppColors.secondary : AppColors.zerodhaBlue);
 
                             return Container(
@@ -1230,15 +1255,15 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                         candles: candlesAsync.valueOrNull ?? [],
                         currentPrice: ltp,
                         currencySymbol: currency,
-                        isLoading: candlesAsync.isLoading,
-                        errorMessage: candlesAsync.hasError ? candlesAsync.error.toString() : null,
+                        isLoading: candlesAsync.isLoading && !candlesAsync.hasValue,
+                        errorMessage: candlesAsync.hasError && !candlesAsync.hasValue ? candlesAsync.error.toString() : null,
                         selectedInterval: interval,
                         onIntervalChanged: _changeInterval,
                         selectedRange: range,
                         chartType: _selectedChartType,
                         rangeNotice: ref.watch(candleRangeNoticeProvider(instrument.symbol)),
                         onRangeChanged: _changeRange,
-                        status: _isDelayed ? 'DELAYED' : (liveQuote?.status == 'LIVE' ? 'LIVE' : 'SIMULATED'),
+                        status: (_isDelayed || liveQuote?.status == 'DELAYED') ? 'DELAYED' : (liveQuote?.status == 'LIVE' ? 'LIVE' : 'SIMULATED'),
                         onRetry: () => ref.refresh(candlesProvider(CandleQuery(
                           symbol: instrument.symbol,
                           interval: interval,
@@ -1252,9 +1277,24 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                               borderRadius: BorderRadius.circular(8),
                               child: WebViewWidget(controller: _webViewController!),
                             ),
-                          if (candlesAsync.isLoading)
+                          if (candlesAsync.isLoading && !candlesAsync.hasValue)
                             const Positioned.fill(
                               child: ChartSkeleton(),
+                            )
+                          else if (candlesAsync.hasError && !candlesAsync.hasValue)
+                            Positioned.fill(
+                              child: ColoredBox(
+                                color: AppColors.tvDarkBg,
+                                child: ErrorStateWidget(
+                                  title: 'Chart Data Unavailable',
+                                  message: 'Live candles for ${instrument.symbol} could not be loaded.',
+                                  onRetry: () => ref.invalidate(candlesProvider(CandleQuery(
+                                    symbol: instrument.symbol,
+                                    interval: interval,
+                                    range: range,
+                                  ))),
+                                ),
+                              ),
                             ),
                         ],
                       ),

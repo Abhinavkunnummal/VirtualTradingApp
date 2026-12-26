@@ -721,14 +721,14 @@
 
           const tickTime = Number(c.time) || Math.floor(Date.now() / 1000);
 
-          // Dynamically deduce candle interval in seconds from previous bars (default: 15m = 900s)
-          let barInterval = 900;
-          if (cachedCandles.length >= 2) {
-            const diff = cachedCandles[cachedCandles.length - 1].time - cachedCandles[cachedCandles.length - 2].time;
-            if (diff > 0 && diff <= 2592000) {
-              barInterval = diff;
-            }
+          // Bar length = smallest gap between recent bars. The gap between the last
+          // two alone is wrong after a night, weekend or holiday (default: 15m).
+          let barInterval = Infinity;
+          for (let i = Math.max(1, cachedCandles.length - 50); i < cachedCandles.length; i++) {
+            const gap = cachedCandles[i].time - cachedCandles[i - 1].time;
+            if (gap > 0 && gap < barInterval) barInterval = gap;
           }
+          if (!isFinite(barInterval)) barInterval = 900;
 
           let candleToUpdate = null;
           if (cachedCandles.length > 0) {
@@ -749,12 +749,16 @@
                 high: Math.max(currentHigh, tickHigh, price),
                 low: Math.min(currentLow, tickLow, price),
                 close: price,
-                volume: (Number(last.volume) || 0) + (Number(c.volume) || 0),
+                // Server volume is the bar's running total, not an increment
+                volume: Math.max(Number(last.volume) || 0, Number(c.volume) || 0),
               };
               cachedCandles[cachedCandles.length - 1] = candleToUpdate;
             } else {
-              // Genuine new bar interval reached! Align start time to interval
-              const alignedTime = last.time + Math.floor((tickTime - last.time) / barInterval) * barInterval;
+              // New bar. Streamed candles carry their exact start time; price-only
+              // fallback ticks (aligned: false) are snapped to the bar grid.
+              const alignedTime = c.aligned === false
+                ? last.time + Math.floor((tickTime - last.time) / barInterval) * barInterval
+                : tickTime;
               candleToUpdate = {
                 time: alignedTime > last.time ? alignedTime : (last.time + barInterval),
                 open: c.open !== undefined ? Number(c.open) : price,

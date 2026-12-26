@@ -4,11 +4,9 @@ import mongoose from 'mongoose';
 import { createApp } from './app';
 import { config, validateEnvironment } from './config';
 import { SocketService } from './services/socket.service';
-import { MarketDataService } from './modules/market-data/marketData.service';
-import { RealtimeMarketService } from './modules/market-data/realtimeMarket.service';
 import { InstrumentMasterService } from './modules/market-data/instrumentMaster.service';
 import { AngelOneService } from './modules/market-data/angelOne.service';
-import { PaperTradingEngine } from './modules/orders/paperEngine.service';
+import { TickerBroadcastService } from './modules/market-data/tickerBroadcast.service';
 
 async function bootstrap() {
   // Validate production configuration and missing environment variables
@@ -48,34 +46,8 @@ async function bootstrap() {
     });
   }
 
-  // Start background real-time ticker broadcaster (1s cycle for tick-by-tick TradingView precision)
-  const activeSymbols = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'RELIANCE', 'TCS', 'HDFCBANK', 'NIFTY 50', 'SENSEX', 'GOLD 1KG', 'NVDA', 'AAPL'];
-  const tickerInterval = setInterval(async () => {
-    for (const sym of activeSymbols) {
-      let quote = await RealtimeMarketService.getLiveQuote(sym).catch(() => null);
-      if (!quote) {
-        quote = MarketDataService.getQuote(sym);
-      }
-      if (quote) {
-        SocketService.emitTickerUpdate(sym, quote);
-        const candleTick = {
-          symbol: sym,
-          timestamp: Math.floor(Date.now() / 1000),
-          price: quote.price,
-          volume: quote.volume,
-          status: quote.status,
-        };
-        for (const interval of ['1m', '5m', '15m', '1h', '1d']) {
-          SocketService.emitCandleUpdate(sym, interval, candleTick);
-        }
-        try {
-          await PaperTradingEngine.evaluateOpenOrders(sym, quote);
-        } catch {
-          // Keep background ticker loop active
-        }
-      }
-    }
-  }, 1000);
+  // Push live prices for every watched symbol and match pending paper orders
+  TickerBroadcastService.start();
 
   server.listen(config.port, () => {
     console.log(`TradeVerse AI API running on http://localhost:${config.port} (env: ${config.nodeEnv})`);
@@ -83,7 +55,7 @@ async function bootstrap() {
 
   const shutdown = async (signal: string) => {
     console.log(`Received ${signal}. Initiating graceful shutdown...`);
-    clearInterval(tickerInterval);
+    TickerBroadcastService.stop();
     server.close(async () => {
       console.log('HTTP and WebSocket server closed.');
       if (mongoose.connection.readyState !== 0) {

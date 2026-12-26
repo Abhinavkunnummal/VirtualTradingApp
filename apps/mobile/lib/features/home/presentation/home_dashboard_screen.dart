@@ -102,7 +102,7 @@ class HomeDashboardScreen extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Simulated Ticker Stream',
+                        'Live Ticker Stream',
                         style: AppTypography.headlineSm,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -146,9 +146,6 @@ class HomeDashboardScreen extends ConsumerWidget {
                   symbol: 'RELIANCE',
                   name: 'Reliance Industries Ltd.',
                   exchange: 'NSE',
-                  price: '₹2,945.50',
-                  change: '+₹18.40 (+0.63%)',
-                  isPositive: true,
                   onTap: () => _navigateToTradeWithSymbol(
                     context,
                     ref,
@@ -164,9 +161,6 @@ class HomeDashboardScreen extends ConsumerWidget {
                   symbol: 'HDFCBANK',
                   name: 'HDFC Bank Limited',
                   exchange: 'NSE',
-                  price: '₹1,720.80',
-                  change: '+₹12.10 (+0.71%)',
-                  isPositive: true,
                   onTap: () => _navigateToTradeWithSymbol(
                     context,
                     ref,
@@ -182,9 +176,6 @@ class HomeDashboardScreen extends ConsumerWidget {
                   symbol: 'TCS',
                   name: 'Tata Consultancy Services',
                   exchange: 'NSE',
-                  price: '₹4,120.00',
-                  change: '-₹24.50 (-0.59%)',
-                  isPositive: false,
                   onTap: () => _navigateToTradeWithSymbol(
                     context,
                     ref,
@@ -200,9 +191,6 @@ class HomeDashboardScreen extends ConsumerWidget {
                   symbol: 'BTC/USD',
                   name: 'Bitcoin (24/7 Sandbox)',
                   exchange: 'CRYPTO',
-                  price: '\$77,568.00',
-                  change: '+\$2,140.00 (+3.28%)',
-                  isPositive: true,
                   onTap: () => _navigateToTradeWithSymbol(
                     context,
                     ref,
@@ -584,12 +572,12 @@ class HomeDashboardScreen extends ConsumerWidget {
 
   Widget _buildTickerStream(BuildContext context, WidgetRef ref) {
     final tickers = [
-      {'symbol': 'NIFTY 50', 'name': 'Nifty 50 Index', 'exchange': 'NSE', 'category': 'INDEX', 'price': 24852.15, 'displayPrice': '₹24,852.15', 'change': '+0.72%', 'isPos': true},
-      {'symbol': 'BANKNIFTY', 'name': 'Nifty Bank Index', 'exchange': 'NSE', 'category': 'INDEX', 'price': 51820.00, 'displayPrice': '₹51,820.00', 'change': '+0.67%', 'isPos': true},
-      {'symbol': 'SENSEX', 'name': 'BSE Sensex Index', 'exchange': 'BSE', 'category': 'INDEX', 'price': 81420.30, 'displayPrice': '₹81,420.30', 'change': '+0.65%', 'isPos': true},
-      {'symbol': 'BTC/USDT', 'name': 'Bitcoin 24/7 Sandbox', 'exchange': 'CRYPTO', 'category': 'CRYPTO', 'price': 77568.00, 'displayPrice': '\$77,568.00', 'change': '+3.28%', 'isPos': true},
-      {'symbol': 'GOLD 1KG', 'name': 'MCX Gold Futures', 'exchange': 'MCX', 'category': 'COMMODITY', 'price': 78450.00, 'displayPrice': '₹78,450.00', 'change': '+0.55%', 'isPos': true},
-      {'symbol': 'TSLA', 'name': 'Tesla Inc.', 'exchange': 'US', 'category': 'US', 'price': 258.40, 'displayPrice': '\$258.40', 'change': '+3.40%', 'isPos': true},
+      {'symbol': 'NIFTY 50', 'name': 'Nifty 50 Index', 'exchange': 'NSE', 'category': 'INDEX', 'price': 24852.15},
+      {'symbol': 'BANKNIFTY', 'name': 'Nifty Bank Index', 'exchange': 'NSE', 'category': 'INDEX', 'price': 51820.00},
+      {'symbol': 'SENSEX', 'name': 'BSE Sensex Index', 'exchange': 'BSE', 'category': 'INDEX', 'price': 81420.30},
+      {'symbol': 'BTC/USDT', 'name': 'Bitcoin 24/7 Sandbox', 'exchange': 'CRYPTO', 'category': 'CRYPTO', 'price': 77568.00},
+      {'symbol': 'GOLD 1KG', 'name': 'MCX Gold Futures', 'exchange': 'MCX', 'category': 'COMMODITY', 'price': 78450.00},
+      {'symbol': 'TSLA', 'name': 'Tesla Inc.', 'exchange': 'US', 'category': 'US', 'price': 258.40},
     ];
 
     return SizedBox(
@@ -605,9 +593,9 @@ class HomeDashboardScreen extends ConsumerWidget {
           final sym = t['symbol'] as String;
           final live = ref.watch(liveQuoteForSymbolProvider(sym));
           final currency = t['category'] == 'US' || t['category'] == 'CRYPTO' ? '\$' : '₹';
-          final priceVal = (live != null && live.price > 0) ? live.price : (t['price'] as num).toDouble();
-          final changeVal = live != null ? live.change : ((t['isPos'] as bool) ? 1.0 : -1.0);
-          final changePctVal = live != null ? live.changePercent : 0.5;
+          final priceVal = (live != null && live.price > 0) ? live.price : 0.0;
+          final changeVal = live != null ? live.change : 0.0;
+          final changePctVal = live != null ? live.changePercent : 0.0;
 
           return Material(
             color: AppColors.surfaceContainer,
@@ -621,7 +609,7 @@ class HomeDashboardScreen extends ConsumerWidget {
                 name: t['name'] as String,
                 exchange: t['exchange'] as String,
                 category: t['category'] as String,
-                price: (t['price'] as num).toDouble(),
+                price: priceVal > 0 ? priceVal : (t['price'] as num).toDouble(),
               ),
               child: Container(
                 width: 155,
@@ -669,18 +657,14 @@ class HomeDashboardScreen extends ConsumerWidget {
     required String symbol,
     required String name,
     required String exchange,
-    required String price,
-    required String change,
-    required bool isPositive,
     required VoidCallback onTap,
   }) {
     final live = ref.watch(liveQuoteForSymbolProvider(symbol == 'BTC/USD' ? 'BTC/USDT' : symbol));
     final isCrypto = exchange == 'CRYPTO' || symbol.contains('/');
     final currency = isCrypto || exchange == 'US' ? '\$' : '₹';
-    final cleanPrice = double.tryParse(price.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
-    final displayPrice = (live != null && live.price > 0) ? live.price : cleanPrice;
-    final displayChange = live != null ? live.change : (isPositive ? 1.0 : -1.0);
-    final displayChangePct = live != null ? live.changePercent : 0.5;
+    final displayPrice = (live != null && live.price > 0) ? live.price : 0.0;
+    final displayChange = live != null ? live.change : 0.0;
+    final displayChangePct = live != null ? live.changePercent : 0.0;
 
     return InstrumentRowTile(
       key: ValueKey('watchlist_tile_$symbol'),

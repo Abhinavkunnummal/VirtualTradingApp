@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -161,21 +162,27 @@ List<CandleData> _generateRealisticCandles({
 
 final candleRangeNoticeProvider = StateProvider.family<String?, String>((ref, symbol) => null);
 
-final candlesProvider = FutureProvider.family<List<CandleData>, CandleQuery>((ref, query) async {
-  final selectedInst = ref.watch(selectedTradeInstrumentProvider);
-  final double currentLtp = (selectedInst.symbol == query.symbol)
-      ? selectedInst.price
-      : _getDefaultPrice(query.symbol);
-
+final candlesProvider = FutureProvider.autoDispose.family<List<CandleData>, CandleQuery>((ref, query) async {
   final bool isTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
   if (isTest) {
+    final selectedInst = ref.watch(selectedTradeInstrumentProvider);
     return _generateRealisticCandles(
       symbol: query.symbol,
       interval: query.interval,
       range: query.range,
-      currentLtp: currentLtp,
+      currentLtp: (selectedInst.symbol == query.symbol)
+          ? selectedInst.price
+          : _getDefaultPrice(query.symbol),
     );
   }
+
+  // Reload once per bar so completed candles appear on charts that are not
+  // streamed; ticks only move the newest one.
+  final reloadTimer = Timer(
+    Duration(seconds: _intervalToSeconds(query.interval).clamp(60, 900).toInt()),
+    ref.invalidateSelf,
+  );
+  ref.onDispose(reloadTimer.cancel);
 
   final apiClient = ref.watch(apiClientProvider);
   final encodedSymbol = Uri.encodeComponent(query.symbol);
@@ -244,13 +251,8 @@ final candlesProvider = FutureProvider.family<List<CandleData>, CandleQuery>((re
     }
   } catch (_) {}
 
-  // 4. Resilient fallback: Generate realistic candles matching instrument price so chart is never blank
-  return _generateRealisticCandles(
-    symbol: query.symbol,
-    interval: query.interval,
-    range: query.range,
-    currentLtp: currentLtp,
-  );
+  // Never draw invented candles: the chart shows an error with a retry instead.
+  throw Exception('Live candles for ${query.symbol} are unavailable right now.');
 });
 
 int _intervalToSeconds(String interval) {
@@ -497,7 +499,14 @@ class SubmitOrderService {
     double? limitPrice,
   }) async {
     final liveQuote = ref.read(liveQuotesProvider)[symbol.toUpperCase()];
-    final ltp = liveQuote?.price ?? _getDefaultPrice(symbol);
+    final heldLtp = ref
+        .read(portfolioProvider)
+        .valueOrNull
+        ?.holdings
+        .where((h) => h.symbol.toUpperCase() == symbol.toUpperCase())
+        .firstOrNull
+        ?.ltp;
+    final ltp = liveQuote?.price ?? heldLtp ?? _getDefaultPrice(symbol);
     final exitPrice = limitPrice ?? ltp;
 
     if (isDemo) {

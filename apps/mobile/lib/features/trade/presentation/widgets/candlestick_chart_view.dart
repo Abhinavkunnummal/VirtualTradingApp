@@ -197,6 +197,10 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
       _inspectedCandle = null;
       _needsPanReset = true;
       _recalculateIndicators();
+    } else if (oldWidget.candles.length == widget.candles.length &&
+        !identical(oldWidget.candles, widget.candles)) {
+      // Same bar count after a refresh: the window moved on, keep the pan position
+      _recalculateIndicators();
     } else if (oldWidget.candles.length != widget.candles.length) {
       _recalculateIndicators();
       // If older candles were prepended, adjust pan offset smoothly without snapping
@@ -335,7 +339,7 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
                         ),
                       ),
                       child: Text(
-                        '${widget.status == 'DELAYED' ? 'DELAYED (15M)' : widget.status} • ${widget.selectedInterval.toUpperCase()}',
+                        '${widget.status == 'DELAYED' ? 'DELAYED' : widget.status} • ${widget.selectedInterval.toUpperCase()}',
                         style: AppTypography.labelSm.copyWith(
                           fontSize: 9,
                           color: widget.status == 'LIVE' ? AppColors.secondary : AppColors.warning,
@@ -1408,7 +1412,7 @@ class _FullscreenChartViewState extends State<FullscreenChartView> {
                           ),
                         ),
                         child: Text(
-                          widget.status == 'DELAYED' ? 'DELAYED (15M)' : widget.status,
+                          widget.status == 'DELAYED' ? 'DELAYED' : widget.status,
                           style: AppTypography.labelSm.copyWith(
                             fontSize: 9,
                             color: widget.status == 'LIVE' ? AppColors.secondary : AppColors.warning,

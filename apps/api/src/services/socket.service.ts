@@ -3,6 +3,9 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config';
 import { CommunityMessage } from '../models';
 import { ChartStreamService } from '../modules/market-data/chartStream.service';
+import { RealtimeMarketService } from '../modules/market-data/realtimeMarket.service';
+
+const MAX_TICKERS_PER_SOCKET = 300;
 
 export interface AuthenticatedSocket extends Socket {
   data: {
@@ -70,8 +73,15 @@ export class SocketService {
       // Handle subscribing to ticker price stream
       socket.on('join_ticker', (data: { symbols: string[] }) => {
         if (Array.isArray(data?.symbols)) {
+          let joined = Array.from(socket.rooms).filter((room) => room.startsWith('ticker:')).length;
           for (const sym of data.symbols) {
-            socket.join(`ticker:${sym.toUpperCase()}`);
+            if (typeof sym !== 'string' || !sym.trim() || sym.length > 40) continue;
+            const symbol = sym.trim().toUpperCase();
+            if (!socket.rooms.has(`ticker:${symbol}`) && ++joined > MAX_TICKERS_PER_SOCKET) break;
+            socket.join(`ticker:${symbol}`);
+            // Later updates are sent on change only, so give new viewers the current price now
+            const quote = RealtimeMarketService.peekQuote(symbol);
+            if (quote) socket.emit('ticker_tick', quote);
           }
         }
       });
@@ -80,6 +90,7 @@ export class SocketService {
       socket.on('leave_ticker', (data: { symbols: string[] }) => {
         if (Array.isArray(data?.symbols)) {
           for (const sym of data.symbols) {
+            if (typeof sym !== 'string') continue;
             socket.leave(`ticker:${sym.toUpperCase()}`);
           }
         }
@@ -192,7 +203,6 @@ export class SocketService {
    */
   static emitTickerUpdate(symbol: string, data: unknown): void {
     if (!this.io) return;
-    this.io.emit('ticker_tick', data);
     this.io.to(`ticker:${symbol.toUpperCase()}`).emit('ticker_tick', data);
   }
 

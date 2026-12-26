@@ -1,4 +1,5 @@
 import { TechnicalIndicatorService, TechnicalIndicators } from './indicators';
+import { usEasternOffset } from './marketSession';
 
 export type ExchangeType = 'NSE' | 'BSE' | 'MCX' | 'US' | 'CRYPTO' | 'AMFI' | 'GLOBAL';
 export type AssetCategory = 'EQUITY' | 'INDEX' | 'COMMODITY' | 'CRYPTO' | 'DERIVATIVE' | 'ETF' | 'MUTUAL_FUND' | 'IPO';
@@ -672,25 +673,22 @@ export class MarketDataService {
       isMCXOpen = true;
     }
 
-    // 2. Calculate US Eastern Time (UTC - 5h standard, UTC - 4h DST)
-    // Approximate with UTC - 4 / - 5
-    const utcHours = now.getUTCHours();
-    const utcMinutes = now.getUTCMinutes();
-    const totalUtcMinutes = utcHours * 60 + utcMinutes;
-    const utcDay = now.getUTCDay();
-    const isUsWeekday = utcDay >= 1 && utcDay <= 5;
+    // 2. US Eastern time, daylight saving included
+    const etDate = new Date(now.getTime() + usEasternOffset(now.getTime() / 1000) * 1000);
+    const etMinutes = etDate.getUTCHours() * 60 + etDate.getUTCMinutes();
+    const isUsWeekday = etDate.getUTCDay() >= 1 && etDate.getUTCDay() <= 5;
 
-    // US Regular matching: 13:30 UTC to 20:00 UTC (9:30 AM to 4:00 PM EST)
+    // Pre-market 04:00-09:30 ET, regular 09:30-16:00 ET, after-hours 16:00-20:00 ET
     let usSession: 'PRE_MARKET' | 'REGULAR' | 'AFTER_HOURS' | 'CLOSED' = 'CLOSED';
     let isUSOpen = false;
 
     if (isUsWeekday) {
-      if (totalUtcMinutes >= 480 && totalUtcMinutes < 810) {
+      if (etMinutes >= 240 && etMinutes < 570) {
         usSession = 'PRE_MARKET';
-      } else if (totalUtcMinutes >= 810 && totalUtcMinutes < 1200) {
+      } else if (etMinutes >= 570 && etMinutes < 960) {
         usSession = 'REGULAR';
         isUSOpen = true;
-      } else if (totalUtcMinutes >= 1200 && totalUtcMinutes < 1440) {
+      } else if (etMinutes >= 960 && etMinutes < 1200) {
         usSession = 'AFTER_HOURS';
       }
     }

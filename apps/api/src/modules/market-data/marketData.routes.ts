@@ -5,11 +5,37 @@ import { AlphaVantageService } from './alphaVantage.service';
 import { TechnicalIndicatorService, TechnicalIndicators } from './indicators';
 import { RealtimeMarketService } from './realtimeMarket.service';
 import { InstrumentMasterService, InstrumentSearchQuerySchema } from './instrumentMaster.service';
+import { roundPrice } from './quoteProviders';
 import { optionalAuth } from '../../middleware/auth.middleware';
 
 export const marketDataRouter = express.Router();
 
 marketDataRouter.use(optionalAuth);
+
+/** Replaces catalog placeholder prices with live quotes, waiting at most a few seconds. */
+const withLivePrices = async (instruments: any[]) => {
+  if (process.env.NODE_ENV === 'test' || instruments.length === 0) return instruments;
+  const symbols = instruments.slice(0, 300).map((i) => i.symbol as string);
+  // Warms the quote cache; rows still missing after the deadline are filled by the ticker stream
+  await Promise.race([
+    RealtimeMarketService.getLiveQuotes(symbols, 60 * 1000),
+    new Promise((resolve) => setTimeout(resolve, 5000)),
+  ]);
+  return instruments.map((item) => {
+    const quote = RealtimeMarketService.peekQuote(item.symbol);
+    // A currency mismatch means the ticker resolved to a different exchange's listing
+    if (!quote || quote.currency !== item.currency) return item;
+    return {
+      ...item,
+      price: quote.price,
+      change: quote.change,
+      changePercent: quote.changePercent,
+      isPositive: quote.change >= 0,
+      isSimulated: false,
+      status: quote.status,
+    };
+  });
+};
 
 const handleInstrumentSearch = async (req: Request, res: Response) => {
   const query = (((req.query.q || req.query.query || req.query.keywords) as string) || '').trim();
@@ -33,7 +59,7 @@ const handleInstrumentSearch = async (req: Request, res: Response) => {
     page: searchResult.page,
     limit: searchResult.limit,
     totalPages: searchResult.totalPages,
-    instruments: searchResult.instruments,
+    instruments: await withLivePrices(searchResult.instruments),
   });
 };
 
@@ -76,7 +102,7 @@ const handleInstrumentList = async (req: Request, res: Response) => {
     success: true,
     total: searchResult.total,
     count: searchResult.instruments.length,
-    instruments: searchResult.instruments,
+    instruments: await withLivePrices(searchResult.instruments),
   });
 };
 
@@ -150,14 +176,14 @@ const handleQuoteRequest = async (symbol: string, res: Response, sourceParam?: s
 // GET /api/v1/market-data/quote/:symbol
 marketDataRouter.get(['/quote/:symbol(*)', '/quote/:symbol'], async (req: Request, res: Response) => {
   const symbol = ((req.query.symbol as string) || req.params.symbol) as string;
-  const source = (req.query.source || req.query.live === 'true' ? 'live' : '') as string;
+  const source = (req.query.source || (req.query.live === 'true' ? 'live' : '')) as string;
   return handleQuoteRequest(symbol, res, source);
 });
 
 // GET /api/v1/market/quotes/:id
 marketDataRouter.get(['/quotes/:id(*)', '/quotes/:id'], async (req: Request, res: Response) => {
   const symbol = ((req.query.symbol as string) || req.params.id) as string;
-  const source = (req.query.source || req.query.live === 'true' ? 'live' : '') as string;
+  const source = (req.query.source || (req.query.live === 'true' ? 'live' : '')) as string;
   return handleQuoteRequest(symbol, res, source);
 });
 
@@ -252,10 +278,10 @@ const handleCandlesRequest = async (req: Request, res: Response) => {
     const formatted = candles.map((c) => ({
       time: c.timestamp,
       timestamp: c.timestamp,
-      open: Number(c.open.toFixed(2)),
-      high: Number(c.high.toFixed(2)),
-      low: Number(c.low.toFixed(2)),
-      close: Number(c.close.toFixed(2)),
+      open: roundPrice(c.open),
+      high: roundPrice(c.high),
+      low: roundPrice(c.low),
+      close: roundPrice(c.close),
       volume: Number(c.volume.toFixed(2)),
     }));
     formatted.sort((a, b) => a.time - b.time);
@@ -266,7 +292,11 @@ const handleCandlesRequest = async (req: Request, res: Response) => {
   const masterInst = await InstrumentMasterService.getInstrumentAsync(symbol);
 
   // 1. Mutual Funds (AMFI): Continuous daily NAV line series (NAV is published once daily after market close)
-  if (masterInst?.assetClass === 'MUTUAL_FUND' || masterInst?.exchange === 'AMFI') {
+  // Outside tests the real NAV history is served by step 3
+  if (
+    (masterInst?.assetClass === 'MUTUAL_FUND' || masterInst?.exchange === 'AMFI') &&
+    (forceSimulated || (isTest && !forceLive))
+  ) {
     const navPrice = masterInst.nav || masterInst.basePrice || 100.0;
     const count = Math.min(limit || 60, 365);
     const nowSec = Math.floor(Date.now() / 1000);
@@ -315,28 +345,6 @@ const handleCandlesRequest = async (req: Request, res: Response) => {
     });
   }
 
-  // 2. Check MongoDB HistoricalCandle cache if range/bounds specified
-  if (!forceSimulated && (!isTest || forceLive)) {
-    const cachedCandles = await RealtimeMarketService.getCachedCandles(symbol, interval, from, to, limit);
-    if (cachedCandles && cachedCandles.length >= Math.min(limit || 60, 30)) {
-      const sortedCandles = formatCandles(cachedCandles);
-      return res.status(200).json({
-        success: true,
-        symbol: symbol.toUpperCase(),
-        exchange: masterInst?.exchange || 'NSE',
-        interval,
-        currency: masterInst?.quoteCurrency || (symbol.includes('/') ? 'USD' : 'INR'),
-        status: 'HISTORICAL',
-        provider: 'TradeVerse Historical Cache (MongoDB)',
-        actualRange: `${new Date(sortedCandles[0].time * 1000).toISOString().split('T')[0]} to ${new Date(sortedCandles[sortedCandles.length - 1].time * 1000).toISOString().split('T')[0]}`,
-        count: sortedCandles.length,
-        from: sortedCandles[0].time,
-        to: sortedCandles[sortedCandles.length - 1].time,
-        candles: sortedCandles,
-      });
-    }
-  }
-
   // 3. Try real-time live candles (Binance / Angel One / Finnhub / Twelve Data / Yahoo Finance) when not in synthetic unit tests
   if (!forceSimulated && (!isTest || forceLive)) {
     try {
@@ -357,8 +365,13 @@ const handleCandlesRequest = async (req: Request, res: Response) => {
 
         const sortedCandles = formatCandles(finalCandles);
         let rangeNotice: string | undefined = liveResult.rangeNotice;
+        if (liveResult.status === 'SIMULATED') {
+          rangeNotice = `Live provider feed currently unavailable for ${symbol}. Showing simulated candles.`;
+        } else if (masterInst?.exchange === 'AMFI') {
+          rangeNotice = 'Mutual Fund NAV is updated once daily on market business days after 9:00 PM IST.';
+        }
 
-        if (range && ['1Y', '3Y', '5Y', 'MAX', 'ALL'].includes(range) && sortedCandles.length > 0) {
+        if (!rangeNotice && range && ['1Y', '3Y', '5Y', 'MAX', 'ALL'].includes(range) && sortedCandles.length > 0) {
           const spanDays = (sortedCandles[sortedCandles.length - 1].time - sortedCandles[0].time) / 86400;
           if (spanDays < 300) {
             rangeNotice = `${interval.toUpperCase()} candles have an intraday provider retention limit. Displaying longest available data window. Switch to 1D, 1W, or 1M for full multi-year history.`;
@@ -377,6 +390,16 @@ const handleCandlesRequest = async (req: Request, res: Response) => {
     } catch {
       // Non-fatal, fall through to local fallback
     }
+  }
+
+  // No provider has data: say so. Invented candles would look like a real market.
+  if (process.env.NODE_ENV !== 'test' && req.query.source !== 'simulated') {
+    return res.status(503).json({
+      success: false,
+      symbol: symbol.toUpperCase(),
+      interval,
+      message: 'Live candles are unavailable for this symbol right now.',
+    });
   }
 
   // 4. If in local instrument master or master catalog, return comprehensive historical data
@@ -465,7 +488,7 @@ const handleCandlesRequest = async (req: Request, res: Response) => {
     }
   }
 
-  // 6. Resilient Fallback: Always return valid continuous candles so chart is never empty or 404
+  // 6. Simulated candles, only on request (source=simulated) and in tests
   const fallbackResult = MarketDataService.getHistoricalData(symbol, interval as CandleInterval, {
     limit: limit || 100,
     range: range || '1D',

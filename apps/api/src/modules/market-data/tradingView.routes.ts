@@ -629,18 +629,28 @@ tradingViewRouter.get(['/', '/widget'], (req: Request, res: Response) => {
       }
     }
 
-    // Dynamic price tick pulse for positions
-    setInterval(() => {
-      broker._positions.forEach(p => {
-        const delta = (Math.random() - 0.48) * (p.ltp * 0.001);
-        p.ltp = +(p.ltp + delta).toFixed(2);
-        p.pnl = +((p.ltp - p.buyPrice) * p.qty).toFixed(2);
-        const pct = ((p.pnl / (p.buyPrice * Math.abs(p.qty))) * 100).toFixed(2);
-        p.pnlPct = (pct >= 0 ? '+' : '') + pct + '%';
-      });
-      if (activeTab === 'positions') renderPositions();
-      updateHeaderPnl();
-    }, 2000);
+    // Revalue the sample positions from the live quote API
+    const toApiSymbol = (s) => s.replace(/^[A-Z]+:/, '').replace(/^(.+)USDT$/, '$1/USDT').replace(/^NIFTY$/, 'NIFTY 50');
+    async function refreshPositions() {
+      const symbols = [...new Set(broker._positions.map(p => toApiSymbol(p.symbol)))];
+      if (!symbols.length) return;
+      try {
+        const res = await fetch('/api/v1/market-data/quotes?symbols=' + encodeURIComponent(symbols.join(',')));
+        const quotes = new Map(((await res.json()).quotes || []).map(q => [q.symbol, q]));
+        broker._positions.forEach(p => {
+          const quote = quotes.get(toApiSymbol(p.symbol));
+          if (!quote || quote.status === 'SIMULATED') return;
+          p.ltp = quote.price;
+          p.pnl = +((p.ltp - p.buyPrice) * p.qty).toFixed(2);
+          const pct = ((p.pnl / (p.buyPrice * Math.abs(p.qty))) * 100).toFixed(2);
+          p.pnlPct = (pct >= 0 ? '+' : '') + pct + '%';
+        });
+        if (activeTab === 'positions') renderPositions();
+        updateHeaderPnl();
+      } catch (e) { /* keep the last prices and retry on the next cycle */ }
+    }
+    refreshPositions();
+    setInterval(refreshPositions, 5000);
 
     window.addEventListener('load', () => {
       initTradingView(currentSymbol);

@@ -1,10 +1,11 @@
 import { Socket } from 'socket.io';
 import { config } from '../../config';
 import { RealtimeMarketService } from './realtimeMarket.service';
-import { AlphaVantageService } from './alphaVantage.service';
 import { AngelOneService } from './angelOne.service';
 import { SocketService } from '../../services/socket.service';
 import { RateLimitBudgetGuard, sharedAlphaVantageBudget } from './rateLimitBudget';
+import { CandleInterval } from './marketData.service';
+import { clampToSession, isBeforeOpen } from './marketSession';
 
 export { RateLimitBudgetGuard, sharedAlphaVantageBudget };
 
@@ -40,20 +41,49 @@ export function getIntervalSeconds(interval: string): number {
       return 300;
     case '15m':
       return 900;
+    case '30m':
+      return 1800;
     case '1h':
       return 3600;
+    case '4h':
+      return 14400;
     case '1d':
       return 86400;
+    case '1w':
+      return 604800;
+    case '1mo':
+      return 2592000;
     default:
       return 900;
   }
 }
 
+/** Lowercases an interval while keeping '1M' (month) distinct from '1m' (minute). */
+export function normalizeInterval(interval?: string): string {
+  const raw = (interval || '15m').trim();
+  return raw === '1M' ? '1mo' : raw.toLowerCase();
+}
+
 /**
  * Computes interval bucket start timestamp in unix seconds.
+ * Pass the start of a known bar as `anchor` to follow that series' own alignment: Indian hourly
+ * bars start at 09:15 and daily bars at the session open, not on UTC boundaries.
  */
-export function getIntervalStartTime(timestampSec: number, interval: string): number {
-  const normInterval = interval.toLowerCase();
+export function getIntervalStartTime(timestampSec: number, interval: string, anchor?: number): number {
+  const normInterval = normalizeInterval(interval);
+  if (normInterval === '1mo') {
+    const d = new Date(timestampSec * 1000);
+    if (anchor !== undefined) {
+      // 15 days in is safely inside the anchor's month in every exchange timezone
+      const a = new Date((anchor + 15 * 86400) * 1000);
+      if (a.getUTCFullYear() === d.getUTCFullYear() && a.getUTCMonth() === d.getUTCMonth()) return anchor;
+    }
+    return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000);
+  }
+  if (anchor !== undefined) {
+    const step = getIntervalSeconds(normInterval);
+    return anchor + Math.floor((timestampSec - anchor) / step) * step;
+  }
   if (normInterval === '1d') {
     const d = new Date(timestampSec * 1000);
     return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 1000);
@@ -78,7 +108,7 @@ export function aggregateCandleTick(
   timestampSec = Math.floor(Date.now() / 1000),
   interval = '15m'
 ): CandleAggregationResult {
-  const intervalStartTime = getIntervalStartTime(timestampSec, interval);
+  const intervalStartTime = getIntervalStartTime(timestampSec, interval, currentCandle?.time);
 
   if (!currentCandle || intervalStartTime > currentCandle.time) {
     const isNew = currentCandle !== null && currentCandle !== undefined;
@@ -123,7 +153,8 @@ export function toBinanceSymbol(symbol: string): string {
  * Formats stream name for Binance Kline stream.
  */
 export function toBinanceStream(symbol: string, interval: string): string {
-  return `${toBinanceSymbol(symbol)}@kline_${interval.toLowerCase()}`;
+  const norm = normalizeInterval(interval);
+  return `${toBinanceSymbol(symbol)}@kline_${norm === '1mo' ? '1M' : norm}`;
 }
 
 export interface RoomSubscription {
@@ -163,7 +194,13 @@ export class ChartStreamService {
   // Current forming candle per room: roomName -> ChartCandle
   private static formingCandles = new Map<string, ChartCandle>();
 
-  // Rate limit guard for non-crypto upstream
+  // Rooms whose forming candle is still being loaded from history
+  private static seedingRooms = new Set<string>();
+
+  // Last cumulative day volume seen per symbol
+  private static lastDayVolume = new Map<string, number>();
+
+  // Alpha Vantage quota shared with AlphaVantageService
   private static budgetGuard = sharedAlphaVantageBudget;
 
   // Finnhub WebSocket for US real-time trades
@@ -174,7 +211,9 @@ export class ChartStreamService {
   static {
     // Listen to Angel One real-time ticks
     AngelOneService.addTickListener((tick) => {
-      ChartStreamService.broadcastLiveTick(tick.symbol, tick.price, tick.volume, tick.timestamp);
+      RealtimeMarketService.applyTick({ ...tick, dayVolume: tick.volume });
+      const volume = ChartStreamService.takeVolumeDelta(tick.symbol, tick.volume);
+      ChartStreamService.broadcastLiveTick(tick.symbol, tick.price, volume, tick.timestamp, false);
     });
   }
 
@@ -198,7 +237,7 @@ export class ChartStreamService {
 
   public static getFormingCandle(symbol: string, interval = '15m'): ChartCandle | undefined {
     const canonical = RealtimeMarketService.canonicalizeSymbol(symbol);
-    const roomName = `chart:${canonical}:${interval.toLowerCase()}`;
+    const roomName = `chart:${canonical}:${normalizeInterval(interval)}`;
     return this.formingCandles.get(roomName);
   }
 
@@ -217,7 +256,7 @@ export class ChartStreamService {
 
     const symbol = RealtimeMarketService.canonicalizeSymbol(data.symbol);
     if (!symbol) return;
-    const interval = (data.interval || '15m').toLowerCase();
+    const interval = normalizeInterval(data.interval);
     const roomName = `chart:${symbol}:${interval}`;
 
     // Join Socket.IO room
@@ -276,7 +315,7 @@ export class ChartStreamService {
     if (!socketRooms || socketRooms.size === 0) return;
 
     const targetSymbol = data?.symbol ? RealtimeMarketService.canonicalizeSymbol(data.symbol) : null;
-    const targetInterval = data?.interval ? data.interval.toLowerCase() : null;
+    const targetInterval = data?.interval ? normalizeInterval(data.interval) : null;
 
     const roomsToLeave: string[] = [];
     for (const roomName of socketRooms) {
@@ -412,13 +451,13 @@ export class ChartStreamService {
       };
 
       ws.onerror = () => {
-        // Fallback if primary fails
-        if (this.activeWsUrl === config.binanceWsUrl && config.binanceWsFallbackUrl) {
-          this.activeWsUrl = config.binanceWsFallbackUrl;
-        }
+        // Alternate hosts: stream.binance.com refuses connections from some regions
+        this.activeWsUrl =
+          this.activeWsUrl === config.binanceWsUrl ? config.binanceWsFallbackUrl : config.binanceWsUrl;
       };
 
       ws.onclose = () => {
+        if (this.binanceWs && this.binanceWs !== ws) return; // already replaced
         this.binanceWs = null;
         this.isConnectingWs = false;
         if (this.binanceStreamToRooms.size > 0) {
@@ -468,7 +507,7 @@ export class ChartStreamService {
     if (!data || data.e !== 'kline' || !data.k) return;
 
     const k = data.k;
-    const streamName = `${String(data.s).toLowerCase()}@kline_${String(k.i).toLowerCase()}`;
+    const streamName = `${String(data.s).toLowerCase()}@kline_${k.i}`;
     const rooms = this.binanceStreamToRooms.get(streamName);
     if (!rooms || rooms.size === 0) return;
 
@@ -519,14 +558,18 @@ export class ChartStreamService {
       this.registerFinnhubStream(symbol, roomName);
     }
 
-    // Initial fetch for the symbol
-    this.pollSingleNonCrypto(symbol);
+    // Start from the real forming bar so live ticks extend it instead of replacing it
+    if (process.env.NODE_ENV === 'test') {
+      this.pollSingleNonCrypto(symbol);
+    } else {
+      this.seedFormingCandle(symbol, interval).finally(() => this.pollSingleNonCrypto(symbol));
+    }
 
     // Start shared poll loop for fallback updates if not running
     if (!this.nonCryptoPollTimer && process.env.NODE_ENV !== 'test') {
       this.nonCryptoPollTimer = setInterval(() => {
         this.pollActiveNonCrypto();
-      }, 15000);
+      }, 3000);
     }
   }
 
@@ -611,7 +654,11 @@ export class ChartStreamService {
           if (msg.type === 'trade' && Array.isArray(msg.data)) {
             for (const t of msg.data) {
               if (t.s && typeof t.p === 'number') {
-                this.broadcastLiveTick(t.s, t.p, t.v || 0, Math.floor(t.t / 1000));
+                const timestamp = Math.floor(t.t / 1000);
+                // Extended-hours prints would distort the regular-session candle and quote
+                if (isBeforeOpen('US', timestamp) || clampToSession('US', timestamp) !== timestamp) continue;
+                RealtimeMarketService.applyTick({ symbol: t.s, price: t.p, timestamp });
+                this.broadcastLiveTick(t.s, t.p, t.v || 0, timestamp, false);
               }
             }
           }
@@ -620,8 +667,12 @@ export class ChartStreamService {
 
       ws.onerror = () => {};
       ws.onclose = () => {
+        if (this.finnhubWs && this.finnhubWs !== ws) return; // already replaced
         this.finnhubWs = null;
         this.isConnectingFinnhub = false;
+        if (this.finnhubRooms.size > 0) {
+          setTimeout(() => this.ensureFinnhubWsConnected(), 5000).unref();
+        }
       };
     } catch {
       this.finnhubWs = null;
@@ -629,25 +680,60 @@ export class ChartStreamService {
     }
   }
 
+  /** Converts a cumulative day volume into the amount traded since the previous update. */
+  private static takeVolumeDelta(symbol: string, dayVolume: number): number {
+    const key = RealtimeMarketService.canonicalizeSymbol(symbol);
+    const previous = this.lastDayVolume.get(key);
+    if (dayVolume > 0) this.lastDayVolume.set(key, dayVolume);
+    return previous !== undefined && dayVolume > previous ? dayVolume - previous : 0;
+  }
+
+  private static async seedFormingCandle(symbol: string, interval: string): Promise<void> {
+    const roomName = `chart:${symbol}:${interval}`;
+    this.seedingRooms.add(roomName);
+    try {
+      const range = interval === '1w' || interval === '1mo' ? '1Y' : interval === '1d' ? '1M' : '1D';
+      const history = await RealtimeMarketService.getLiveCandles(
+        symbol, interval as CandleInterval, range, undefined, false
+      );
+      const last = history?.candles[history.candles.length - 1];
+      if (last && history?.status !== 'SIMULATED' && this.getSubscriberCount(roomName) > 0) {
+        const { timestamp, ...ohlcv } = last;
+        this.formingCandles.set(roomName, { time: timestamp, ...ohlcv });
+      }
+    } catch {
+      // Ticks will start a fresh candle instead
+    } finally {
+      this.seedingRooms.delete(roomName);
+    }
+  }
+
   /**
-   * Universal broadcast for live tick updates across symbol interval rooms
+   * Universal broadcast for live tick updates across symbol interval rooms.
+   * `volume` is the quantity traded since the previous tick, not the day total.
    */
   public static broadcastLiveTick(
     symbol: string,
     price: number,
     volume: number = 0,
-    timestamp: number = Math.floor(Date.now() / 1000)
+    timestamp: number = Math.floor(Date.now() / 1000),
+    delayedFeed?: boolean
   ): void {
     const canonical = RealtimeMarketService.canonicalizeSymbol(symbol);
     const intervals = this.activeNonCrypto.get(canonical);
     if (!intervals || intervals.size === 0) return;
 
-    const delayed = this.isDelayed(canonical);
+    const delayed = delayedFeed ?? this.isDelayed(canonical);
+    const { exchange } = RealtimeMarketService.getMapping(canonical);
+    if (isBeforeOpen(exchange, timestamp)) return; // pre-open auction prices are not candles
+    const tradeTime = clampToSession(exchange, timestamp);
 
     for (const interval of intervals) {
       const roomName = `chart:${canonical}:${interval}`;
+      if (this.seedingRooms.has(roomName)) continue;
       const currentCandle = this.formingCandles.get(roomName);
-      const agg = aggregateCandleTick(currentCandle, price, volume, timestamp, interval);
+      if (currentCandle && tradeTime < currentCandle.time) continue; // older than the forming bar
+      const agg = aggregateCandleTick(currentCandle, price, volume, tradeTime, interval);
 
       this.formingCandles.set(roomName, agg.candle);
 
@@ -671,49 +757,17 @@ export class ChartStreamService {
    * Poll a single non-crypto symbol and emit tick to its interval rooms
    */
   public static async pollSingleNonCrypto(symbol: string): Promise<void> {
-    const intervals = this.activeNonCrypto.get(symbol);
-    if (!intervals || intervals.size === 0) return;
-
-    const delayed = this.isDelayed(symbol);
-    const canRequest = this.budgetGuard.canRequest();
-    let price: number | null = null;
-    let volume = 0;
-
-    if (canRequest) {
-      try {
-        let liveQuote = null;
-        if (AlphaVantageService.isConfigured()) {
-          liveQuote = await AlphaVantageService.fetchGlobalQuote(symbol);
-        }
-        if (!liveQuote) {
-          liveQuote = await RealtimeMarketService.getLiveQuote(symbol);
-        }
-
-        if (liveQuote && typeof liveQuote.price === 'number') {
-          price = liveQuote.price;
-          volume = liveQuote.volume || 1000;
-          this.budgetGuard.recordRequest();
-        }
-      } catch {
-        // Fall back to cached candle
-      }
-    }
-
-    // If budget exhausted or fetch failed, fallback to cached candle close
-    if (price === null) {
-      for (const interval of intervals) {
-        const roomName = `chart:${symbol}:${interval}`;
-        const cached = this.formingCandles.get(roomName);
-        if (cached) {
-          price = cached.close;
-          break;
-        }
-      }
-    }
-
-    if (price === null) return;
-
-    this.broadcastLiveTick(symbol, price, volume);
+    if (!this.activeNonCrypto.get(symbol)?.size) return;
+    const quote = await RealtimeMarketService.getLiveQuote(symbol).catch(() => null);
+    // Never draw simulated prices onto a real chart
+    if (!quote || quote.status === 'SIMULATED') return;
+    this.broadcastLiveTick(
+      symbol,
+      quote.price,
+      this.takeVolumeDelta(symbol, quote.volume),
+      Math.floor(Date.parse(quote.timestamp) / 1000),
+      quote.status !== 'LIVE'
+    );
   }
 
   private static async pollActiveNonCrypto(): Promise<void> {
@@ -721,9 +775,7 @@ export class ChartStreamService {
     this.isPollingNonCrypto = true;
     try {
       const symbols = Array.from(this.activeNonCrypto.keys());
-      for (const symbol of symbols) {
-        await this.pollSingleNonCrypto(symbol);
-      }
+      await Promise.all(symbols.map((symbol) => this.pollSingleNonCrypto(symbol)));
     } finally {
       this.isPollingNonCrypto = false;
     }
@@ -734,6 +786,7 @@ export class ChartStreamService {
   private static cleanupEmptyRoom(roomName: string): void {
     const [, symbol, interval] = roomName.split(':');
     if (!symbol || !interval) return;
+    this.formingCandles.delete(roomName); // it stops updating, so a later viewer must reseed
 
     const isCrypto = this.isCryptoSymbol(symbol);
     if (isCrypto) {
@@ -785,6 +838,8 @@ export class ChartStreamService {
     this.roomSubscribers.clear();
     this.socketSubscriptions.clear();
     this.formingCandles.clear();
+    this.seedingRooms.clear();
+    this.lastDayVolume.clear();
     this.budgetGuard.reset();
   }
 }
