@@ -293,7 +293,7 @@ export class ChartStreamService {
         low: existing.low,
         close: existing.close,
         volume: existing.volume,
-        delayed: this.isDelayed(symbol),
+        delayed: RealtimeMarketService.peekQuote(symbol)?.status !== 'CLOSED' && this.isDelayed(symbol),
       };
       socket.emit('chart:tick', payload);
     }
@@ -806,7 +806,7 @@ export class ChartStreamService {
       quote.price,
       this.takeVolumeDelta(symbol, quote.volume),
       Math.floor(Date.parse(quote.timestamp) / 1000),
-      quote.status !== 'LIVE'
+      quote.status !== 'LIVE' && quote.status !== 'CLOSED'
     );
   }
 

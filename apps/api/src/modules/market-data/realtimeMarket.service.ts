@@ -539,7 +539,7 @@ export class RealtimeMarketService {
           price: q.price * factor, change: q.change * factor,
           open: q.open * factor, high: q.high * factor, low: q.low * factor,
           currency: mapping.exchange === 'MCX' ? 'INR' : q.currency,
-          status: 'DELAYED',
+          status: q.marketClosed ? 'CLOSED' : 'DELAYED',
         }),
       };
     });
