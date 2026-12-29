@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
-/// A strictly right-aligned, monospace tabular financial price and percentage column
+/// A right-aligned, tabular financial price and percentage column
 class InstrumentPriceColumn extends StatelessWidget {
   final double price;
   final double change;
@@ -54,7 +54,7 @@ class InstrumentPriceColumn extends StatelessWidget {
             : changePercentStr);
 
     return ConstrainedBox(
-      constraints: BoxConstraints(minWidth: minWidth ?? 78.0),
+      constraints: BoxConstraints(minWidth: minWidth ?? 78.0, maxWidth: 128.0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -67,7 +67,8 @@ class InstrumentPriceColumn extends StatelessWidget {
               priceStr,
               textAlign: TextAlign.right,
               style: AppTypography.numericTable.copyWith(
-                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),

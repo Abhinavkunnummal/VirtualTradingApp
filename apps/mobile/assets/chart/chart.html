@@ -11,7 +11,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #131722;
+      background-color: #0b0a14;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       -webkit-user-select: none;
       user-select: none;
@@ -103,22 +103,22 @@
 
       const DARK_THEME = {
         layout: {
-          background: { type: 'solid', color: '#131722' },
-          textColor: '#d1d4dc',
+          background: { type: 'solid', color: '#0b0a14' },
+          textColor: '#c4bfdd',
           fontSize: 11,
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         },
         grid: {
-          vertLines: { color: 'rgba(42, 46, 57, 0.6)' },
-          horzLines: { color: 'rgba(42, 46, 57, 0.6)' },
+          vertLines: { color: 'rgba(38, 35, 57, 0.6)' },
+          horzLines: { color: 'rgba(38, 35, 57, 0.6)' },
         },
         crosshair: {
           mode: 1,
-          vertLine: { color: '#758696', width: 1, style: 3, labelBackgroundColor: '#1e222d' },
-          horzLine: { color: '#758696', width: 1, style: 3, labelBackgroundColor: '#1e222d' },
+          vertLine: { color: '#758696', width: 1, style: 3, labelBackgroundColor: '#181629' },
+          horzLine: { color: '#758696', width: 1, style: 3, labelBackgroundColor: '#181629' },
         },
         timeScale: {
-          borderColor: '#2a2e39',
+          borderColor: '#262339',
           timeVisible: true,
           secondsVisible: false,
           rightOffset: 6,
@@ -126,7 +126,7 @@
           minBarSpacing: 1,
         },
         rightPriceScale: {
-          borderColor: '#2a2e39',
+          borderColor: '#262339',
           scaleMargins: { top: 0.1, bottom: 0.25 },
         },
       };
@@ -134,7 +134,7 @@
       const LIGHT_THEME = {
         layout: {
           background: { type: 'solid', color: '#ffffff' },
-          textColor: '#131722',
+          textColor: '#0b0a14',
           fontSize: 11,
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         },
@@ -291,32 +291,32 @@
 
         if (currentChartType === 'bars') {
           mainSeries = chart.addBarSeries({
-            upColor: '#089981',
-            downColor: '#f23645',
+            upColor: '#2fd6a0',
+            downColor: '#ff6b7a',
             priceLineVisible: true,
           });
         } else if (currentChartType === 'line') {
           mainSeries = chart.addLineSeries({
-            color: '#2962ff',
+            color: '#7c6bff',
             lineWidth: 2,
             priceLineVisible: true,
           });
         } else if (currentChartType === 'area') {
           mainSeries = chart.addAreaSeries({
-            topColor: 'rgba(41, 98, 255, 0.35)',
-            bottomColor: 'rgba(41, 98, 255, 0.02)',
-            lineColor: '#2962ff',
+            topColor: 'rgba(124, 107, 255, 0.35)',
+            bottomColor: 'rgba(124, 107, 255, 0.02)',
+            lineColor: '#7c6bff',
             lineWidth: 2,
             priceLineVisible: true,
           });
         } else {
           // 'candles' or 'heikin_ashi'
           mainSeries = chart.addCandlestickSeries({
-            upColor: '#089981',
-            downColor: '#f23645',
+            upColor: '#2fd6a0',
+            downColor: '#ff6b7a',
             borderVisible: false,
-            wickUpColor: '#089981',
-            wickDownColor: '#f23645',
+            wickUpColor: '#2fd6a0',
+            wickDownColor: '#ff6b7a',
             priceLineVisible: true,
           });
         }
@@ -350,7 +350,7 @@
             return {
               time: c.time,
               value: c.volume || 0,
-              color: isUp ? 'rgba(8, 153, 129, 0.35)' : 'rgba(242, 54, 69, 0.35)',
+              color: isUp ? 'rgba(47, 214, 160, 0.35)' : 'rgba(255, 107, 122, 0.35)',
             };
           });
           volumeSeries.setData(volumeData);
@@ -518,7 +518,7 @@
             histData.push({
               time: t,
               value: h,
-              color: h >= 0 ? 'rgba(8, 153, 129, 0.75)' : 'rgba(242, 54, 69, 0.75)',
+              color: h >= 0 ? 'rgba(47, 214, 160, 0.75)' : 'rgba(255, 107, 122, 0.75)',
             });
           }
         }
@@ -649,8 +649,8 @@
             priceLineVisible: false,
           });
           // Add 70 and 30 guide lines
-          s.createPriceLine({ price: 70, color: '#f23645', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '70 Overbought' });
-          s.createPriceLine({ price: 30, color: '#089981', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '30 Oversold' });
+          s.createPriceLine({ price: 70, color: '#ff6b7a', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '70 Overbought' });
+          s.createPriceLine({ price: 30, color: '#2fd6a0', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '30 Oversold' });
           activeIndicatorSeries.set(cfg.id, { series: s });
         } else if (cfg.type === 'MACD') {
           const hist = chart.addHistogramSeries({
@@ -659,7 +659,7 @@
             priceLineVisible: false,
           });
           const macdLine = chart.addLineSeries({
-            color: '#2962ff',
+            color: '#7c6bff',
             lineWidth: 1.5,
             priceScaleId: 'macd',
             title: 'MACD',
@@ -803,7 +803,7 @@
             volumeSeries.update({
               time: candleToUpdate.time,
               value: candleToUpdate.volume || 0,
-              color: isUp ? 'rgba(8, 153, 129, 0.35)' : 'rgba(242, 54, 69, 0.35)',
+              color: isUp ? 'rgba(47, 214, 160, 0.35)' : 'rgba(255, 107, 122, 0.35)',
             });
           }
 
@@ -908,7 +908,7 @@
           if (pos.entryPrice && pos.entryPrice > 0) {
             const entryLine = mainSeries.createPriceLine({
               price: pos.entryPrice,
-              color: '#2962ff',
+              color: '#7c6bff',
               lineWidth: 2,
               lineStyle: 0, // Solid
               axisLabelVisible: true,
@@ -921,7 +921,7 @@
           if (pos.slPrice && pos.slPrice > 0) {
             const slLine = mainSeries.createPriceLine({
               price: pos.slPrice,
-              color: '#f23645',
+              color: '#ff6b7a',
               lineWidth: 1,
               lineStyle: 2, // Dashed
               axisLabelVisible: true,
@@ -934,7 +934,7 @@
           if (pos.targetPrice && pos.targetPrice > 0) {
             const targetLine = mainSeries.createPriceLine({
               price: pos.targetPrice,
-              color: '#089981',
+              color: '#2fd6a0',
               lineWidth: 1,
               lineStyle: 2, // Dashed
               axisLabelVisible: true,
@@ -1042,7 +1042,7 @@
           try {
             const pl = mainSeries.createPriceLine({
               price: r,
-              color: '#f23645',
+              color: '#ff6b7a',
               lineWidth: 1.5,
               lineStyle: 2, // Dashed
               axisLabelVisible: true,
@@ -1057,7 +1057,7 @@
           try {
             const pl = mainSeries.createPriceLine({
               price: s,
-              color: '#089981',
+              color: '#2fd6a0',
               lineWidth: 1.5,
               lineStyle: 2, // Dashed
               axisLabelVisible: true,
@@ -1097,7 +1097,7 @@
             markers.push({
               time: c.time,
               position: 'belowBar',
-              color: '#089981',
+              color: '#2fd6a0',
               shape: 'arrowUp',
               text: 'Bullish Engulfing',
             });
@@ -1110,7 +1110,7 @@
             markers.push({
               time: c.time,
               position: 'aboveBar',
-              color: '#f23645',
+              color: '#ff6b7a',
               shape: 'arrowDown',
               text: 'Bearish Engulfing',
             });
@@ -1123,7 +1123,7 @@
             markers.push({
               time: c.time,
               position: 'belowBar',
-              color: '#089981',
+              color: '#2fd6a0',
               shape: 'arrowUp',
               text: 'Hammer',
             });
@@ -1137,7 +1137,7 @@
             markers.push({
               time: c.time,
               position: 'aboveBar',
-              color: isShootingStar ? '#f23645' : '#089981',
+              color: isShootingStar ? '#ff6b7a' : '#2fd6a0',
               shape: isShootingStar ? 'arrowDown' : 'arrowUp',
               text: isShootingStar ? 'Shooting Star' : 'Inverted Hammer',
             });
@@ -1237,8 +1237,8 @@
         // Solid core glowing dot
         drawingCtx.beginPath();
         drawingCtx.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2);
-        drawingCtx.fillStyle = isUp ? '#089981' : '#f23645';
-        drawingCtx.shadowColor = isUp ? '#089981' : '#f23645';
+        drawingCtx.fillStyle = isUp ? '#2fd6a0' : '#ff6b7a';
+        drawingCtx.shadowColor = isUp ? '#2fd6a0' : '#ff6b7a';
         drawingCtx.shadowBlur = 6;
         drawingCtx.fill();
         drawingCtx.restore();
@@ -1275,7 +1275,7 @@
           if (y === null || isNaN(y)) return;
 
           drawingCtx.save();
-          drawingCtx.strokeStyle = d.color || '#2962ff';
+          drawingCtx.strokeStyle = d.color || '#7c6bff';
           drawingCtx.lineWidth = 1.5;
           drawingCtx.setLineDash([4, 4]);
           drawingCtx.beginPath();
@@ -1285,7 +1285,7 @@
 
           // Price badge on right
           const label = d.points[0].price.toFixed(2);
-          drawingCtx.fillStyle = d.color || '#2962ff';
+          drawingCtx.fillStyle = d.color || '#7c6bff';
           drawingCtx.fillRect(width - 66, y - 10, 62, 20);
           drawingCtx.fillStyle = '#ffffff';
           drawingCtx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -1299,7 +1299,7 @@
           if (!p1 || !p2) return;
 
           drawingCtx.save();
-          drawingCtx.strokeStyle = d.color || '#2962ff';
+          drawingCtx.strokeStyle = d.color || '#7c6bff';
           drawingCtx.lineWidth = 2;
           drawingCtx.beginPath();
           drawingCtx.moveTo(p1.x, p1.y);
@@ -1325,9 +1325,9 @@
           const rh = Math.abs(p2.y - p1.y);
 
           drawingCtx.save();
-          drawingCtx.fillStyle = d.fillColor || 'rgba(41, 98, 255, 0.12)';
+          drawingCtx.fillStyle = d.fillColor || 'rgba(124, 107, 255, 0.12)';
           drawingCtx.fillRect(rx, ry, rw, rh);
-          drawingCtx.strokeStyle = d.color || '#2962ff';
+          drawingCtx.strokeStyle = d.color || '#7c6bff';
           drawingCtx.lineWidth = 1.5;
           drawingCtx.strokeRect(rx, ry, rw, rh);
           drawingCtx.restore();
@@ -1340,10 +1340,10 @@
 
           const levels = [
             { r: 0.0, c: '#787b86' },
-            { r: 0.236, c: '#f23645' },
+            { r: 0.236, c: '#ff6b7a' },
             { r: 0.382, c: '#ff9800' },
             { r: 0.5, c: '#4caf50' },
-            { r: 0.618, c: '#089981' },
+            { r: 0.618, c: '#2fd6a0' },
             { r: 0.786, c: '#00bcd4' },
             { r: 1.0, c: '#787b86' },
           ];
@@ -1378,7 +1378,7 @@
           const text = d.text || 'Note';
           drawingCtx.font = 'bold 11px -apple-system, sans-serif';
           const tw = drawingCtx.measureText(text).width;
-          drawingCtx.fillStyle = '#1e222d';
+          drawingCtx.fillStyle = '#181629';
           drawingCtx.strokeStyle = d.color || '#ff9800';
           drawingCtx.lineWidth = 1;
           drawingCtx.fillRect(p1.x, p1.y - 20, tw + 16, 22);
@@ -1415,7 +1415,7 @@
               id: 'hl_' + Date.now(),
               type: 'horizontal_line',
               points: [{ time: pt.time, price: pt.price }],
-              color: '#2962ff',
+              color: '#7c6bff',
             });
             isPointerDown = false;
             redrawDrawings();
@@ -1449,7 +1449,7 @@
               { time: pt.time, price: pt.price },
               { time: pt.time, price: pt.price },
             ],
-            color: '#2962ff',
+            color: '#7c6bff',
           };
           redrawDrawings();
         }

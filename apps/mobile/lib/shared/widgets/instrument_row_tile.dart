@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/widgets/app_surface.dart';
 import 'mini_sparkline.dart';
 import 'instrument_price_column.dart';
 
@@ -21,6 +22,9 @@ class InstrumentRowTile extends StatelessWidget {
   final VoidCallback? onTradeTap;
   final bool showSparkline;
   final bool showTradeButton;
+
+  /// Lot size and tick size, useful when choosing what to trade.
+  final bool showContractDetails;
   final Key? tradeButtonKey;
 
   const InstrumentRowTile({
@@ -39,6 +43,7 @@ class InstrumentRowTile extends StatelessWidget {
     this.onTradeTap,
     this.showSparkline = true,
     this.showTradeButton = true,
+    this.showContractDetails = true,
     this.tradeButtonKey,
   });
 
@@ -49,137 +54,61 @@ class InstrumentRowTile extends StatelessWidget {
     final isNeg = change < -0.0001;
     final isFlat = !isPos && !isNeg;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceLowest,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
+    return Material(
+      color: AppColors.surfaceContainer,
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: () {
           HapticFeedback.lightImpact();
           onTap();
         },
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          padding: const EdgeInsets.all(12),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Left Section: Symbol, Exchange badge, Category badge, Name, Lot info
+              SymbolAvatar(symbol: symbol),
+              const SizedBox(width: 12),
               Expanded(
                 flex: 5,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 5,
-                      runSpacing: 2,
-                      children: [
-                        Text(
-                          symbol,
-                          style: AppTypography.headlineSm.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceHighest,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            exchange,
-                            style: AppTypography.labelSm.copyWith(
-                              fontSize: 9,
-                              color: AppColors.outline,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        if (category == 'ETF')
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryBrand.withOpacity(0.18),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'ETF',
-                              style: AppTypography.labelSm.copyWith(
-                                fontSize: 8,
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        if (category == 'IPO')
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: AppColors.warning.withOpacity(0.18),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'IPO',
-                              style: AppTypography.labelSm.copyWith(
-                                fontSize: 8,
-                                color: AppColors.warning,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                      ],
+                    Text(
+                      symbol,
+                      style: AppTypography.headlineSm.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       name,
-                      style: AppTypography.bodyMd.copyWith(
-                        fontSize: 11,
-                        color: AppColors.outline,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
                       maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 5),
                     Wrap(
-                      spacing: 5,
-                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
-                        Text(
-                          'Lot: $lotSize',
-                          style: AppTypography.labelSm.copyWith(
-                            fontSize: 9,
-                            color: AppColors.outline,
+                        _Tag(label: exchange, color: AppColors.onSurfaceVariant),
+                        if (category == 'ETF') const _Tag(label: 'ETF', color: AppColors.primary),
+                        if (category == 'IPO') const _Tag(label: 'IPO', color: AppColors.warning),
+                        if (showContractDetails) ...[
+                          Text('Lot: $lotSize', style: AppTypography.labelSm.copyWith(fontWeight: FontWeight.w500)),
+                          Text(
+                            'Tick: $currency$tickSize',
+                            style: AppTypography.labelSm.copyWith(fontWeight: FontWeight.w500),
                           ),
-                        ),
-                        Text(
-                          '•',
-                          style: AppTypography.labelSm.copyWith(
-                            fontSize: 9,
-                            color: AppColors.outline,
-                          ),
-                        ),
-                        Text(
-                          'Tick: $currency$tickSize',
-                          style: AppTypography.labelSm.copyWith(
-                            fontSize: 9,
-                            color: AppColors.outline,
-                          ),
-                        ),
+                        ],
                       ],
                     ),
                   ],
                 ),
               ),
-
-              // Middle Section: Sparkline Mini-Chart (if enabled)
               if (showSparkline) ...[
                 const SizedBox(width: 4),
                 Flexible(
@@ -187,75 +116,75 @@ class InstrumentRowTile extends StatelessWidget {
                   child: Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: MiniSparkline(
-                        isPositive: isPos,
-                        isFlat: isFlat,
-                        width: 36.0,
-                        height: 18.0,
-                      ),
+                      child: MiniSparkline(isPositive: isPos, isFlat: isFlat, width: 36.0, height: 18.0),
                     ),
                   ),
                 ),
                 const SizedBox(width: 4),
               ] else
-                const SizedBox(width: 6),
-
-              // Right Section: Strictly Right-Aligned Financial Price Column & Trade Action
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 70.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    InstrumentPriceColumn(
-                      price: price,
-                      change: change,
-                      changePercent: changePercent,
-                      currency: currency,
-                      isCrypto: isCrypto,
-                      minWidth: 70.0,
-                    ),
-                    if (showTradeButton && onTradeTap != null) ...[
-                      const SizedBox(height: 4),
-                      InkWell(
-                        key: tradeButtonKey ?? ValueKey('trade_btn_$symbol'),
-                        borderRadius: BorderRadius.circular(4),
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          onTradeTap!();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryBrand.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: AppColors.primaryBrand.withOpacity(0.35)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.swap_horiz, size: 11, color: AppColors.primary),
-                              const SizedBox(width: 3),
-                              Text(
-                                'TRADE',
-                                style: AppTypography.labelSm.copyWith(
-                                  fontSize: 9,
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
+                const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InstrumentPriceColumn(
+                    price: price,
+                    change: change,
+                    changePercent: changePercent,
+                    currency: currency,
+                    isCrypto: isCrypto,
+                    minWidth: 70.0,
+                  ),
+                  if (showTradeButton && onTradeTap != null) ...[
+                    const SizedBox(height: 6),
+                    InkWell(
+                      key: tradeButtonKey ?? ValueKey('trade_btn_$symbol'),
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        onTradeTap!();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryBrand.withOpacity(0.24),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          'TRADE',
+                          style: AppTypography.labelSm.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _Tag({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(label, style: AppTypography.labelSm.copyWith(fontSize: 10, color: color)),
     );
   }
 }

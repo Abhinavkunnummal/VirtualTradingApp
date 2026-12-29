@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,9 +55,9 @@ class _AppShellState extends State<AppShell> {
               ),
             ],
           ),
-          backgroundColor: AppColors.surfaceContainer,
+          backgroundColor: AppColors.surfaceHighest,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -86,111 +85,74 @@ class _AppShellState extends State<AppShell> {
             Expanded(child: widget.navigationShell),
           ],
         ),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: AppColors.surfaceLow.withOpacity(0.95),
-            border: const Border(
-              top: BorderSide(color: AppColors.borderSubtle, width: 1.0),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.4),
-                blurRadius: 16,
-                offset: const Offset(0, -4),
-              ),
-            ],
-          ),
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: SafeArea(
-                top: false,
-                child: SizedBox(
-                  height: 64,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _NavBarItem(
-                        icon: Icons.dashboard_outlined,
-                        activeIcon: Icons.dashboard,
-                        label: 'Home',
-                        isActive: currentIndex == 0,
-                        onTap: () => _onItemTapped(0),
-                      ),
-                      _NavBarItem(
-                        icon: Icons.trending_up,
-                        activeIcon: Icons.trending_up,
-                        label: 'Markets',
-                        isActive: currentIndex == 1,
-                        onTap: () => _onItemTapped(1),
-                      ),
-                      // Elevated Center Trade Action
-                      GestureDetector(
-                        onTap: () => _onItemTapped(2),
-                        behavior: HitTestBehavior.opaque,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: currentIndex == 2
-                                    ? AppColors.primaryBrand
-                                    : AppColors.primaryContainer.withOpacity(0.2),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: currentIndex == 2
-                                      ? AppColors.primary
-                                      : AppColors.primaryContainer.withOpacity(0.4),
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.swap_horiz_rounded,
-                                size: 24,
-                                color: currentIndex == 2
-                                    ? AppColors.surfaceLowest
-                                    : AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                'Trade',
-                                style: AppTypography.labelSm.copyWith(
-                                  fontSize: 10,
-                                  color: currentIndex == 2
-                                      ? AppColors.primary
-                                      : AppColors.outline,
-                                  fontWeight: currentIndex == 2
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      _NavBarItem(
-                        icon: Icons.groups_outlined,
-                        activeIcon: Icons.groups,
-                        label: 'Community',
-                        isActive: currentIndex == 3,
-                        onTap: () => _onItemTapped(3),
-                      ),
-                      _NavBarItem(
-                        icon: Icons.pie_chart_outline,
-                        activeIcon: Icons.pie_chart,
-                        label: 'Portfolio',
-                        isActive: currentIndex == 4,
-                        onTap: () => _onItemTapped(4),
-                      ),
-                    ],
-                  ),
+        bottomNavigationBar: _FloatingNavBar(currentIndex: currentIndex, onTap: _onItemTapped),
+      ),
+    );
+  }
+}
+
+/// Floating tab bar. The middle destination is the app's main action, so it is always filled.
+class _FloatingNavBar extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  const _FloatingNavBar({required this.currentIndex, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Container(
+        height: 66,
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceHigh,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Row(
+              children: [
+                _NavBarItem(
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded,
+                  label: 'Home',
+                  isActive: currentIndex == 0,
+                  onTap: () => onTap(0),
                 ),
-              ),
+                _NavBarItem(
+                  icon: Icons.candlestick_chart_outlined,
+                  activeIcon: Icons.candlestick_chart,
+                  label: 'Markets',
+                  isActive: currentIndex == 1,
+                  onTap: () => onTap(1),
+                ),
+                _NavBarItem(
+                  icon: Icons.swap_vert_rounded,
+                  activeIcon: Icons.swap_vert_rounded,
+                  label: 'Trade',
+                  isActive: currentIndex == 2,
+                  isPrimaryAction: true,
+                  onTap: () => onTap(2),
+                ),
+                _NavBarItem(
+                  icon: Icons.forum_outlined,
+                  activeIcon: Icons.forum_rounded,
+                  label: 'Community',
+                  isActive: currentIndex == 3,
+                  onTap: () => onTap(3),
+                ),
+                _NavBarItem(
+                  icon: Icons.pie_chart_outline_rounded,
+                  activeIcon: Icons.pie_chart_rounded,
+                  label: 'Portfolio',
+                  isActive: currentIndex == 4,
+                  onTap: () => onTap(4),
+                ),
+              ],
             ),
           ),
         ),
@@ -204,6 +166,7 @@ class _NavBarItem extends StatelessWidget {
   final IconData activeIcon;
   final String label;
   final bool isActive;
+  final bool isPrimaryAction;
   final VoidCallback onTap;
 
   const _NavBarItem({
@@ -212,37 +175,53 @@ class _NavBarItem extends StatelessWidget {
     required this.label,
     required this.isActive,
     required this.onTap,
+    this.isPrimaryAction = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: 60,
-        height: 52,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isActive ? activeIcon : icon,
-              size: 22,
-              color: isActive ? AppColors.primary : AppColors.outline,
-            ),
-            const SizedBox(height: 3),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: AppTypography.labelSm.copyWith(
-                  fontSize: 10,
-                  color: isActive ? AppColors.primary : AppColors.outline,
-                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+    final Color iconColor;
+    final Color pillColor;
+    if (isPrimaryAction) {
+      iconColor = AppColors.onPrimary;
+      pillColor = AppColors.primaryBrand;
+    } else {
+      iconColor = isActive ? AppColors.primary : AppColors.outline;
+      pillColor = isActive ? AppColors.primaryBrand.withOpacity(0.22) : Colors.transparent;
+    }
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: isActive,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 48,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: pillColor,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(isActive ? activeIcon : icon, size: 22, color: iconColor),
+              ),
+              const SizedBox(height: 3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: AppTypography.labelSm.copyWith(
+                    color: isActive ? AppColors.primary : AppColors.outline,
+                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

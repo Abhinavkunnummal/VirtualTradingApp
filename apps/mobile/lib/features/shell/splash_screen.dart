@@ -22,11 +22,11 @@ class SplashScreen extends StatelessWidget {
                 const SizedBox(height: 20),
                 Text(
                   'TradeVerse AI',
-                  style: AppTypography.displaySm,
+                  style: AppTypography.displayLg,
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Institutional-Grade Paper Trading Simulator',
+                  'Live markets, virtual money',
                   style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
                   textAlign: TextAlign.center,
                 ),

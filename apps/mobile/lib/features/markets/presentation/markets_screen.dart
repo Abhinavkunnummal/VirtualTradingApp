@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tradeverse_mobile/core/network/live_ticker_service.dart';
 import 'package:tradeverse_mobile/core/theme/app_colors.dart';
 import 'package:tradeverse_mobile/core/theme/app_typography.dart';
+import 'package:tradeverse_mobile/core/widgets/app_surface.dart';
 import 'package:tradeverse_mobile/core/widgets/app_shimmer.dart';
 import 'package:tradeverse_mobile/core/widgets/empty_state_view.dart';
 import 'package:tradeverse_mobile/features/trade/presentation/providers/order_provider.dart';
@@ -103,10 +104,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
         title: const FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(
-            'Markets & Discovery',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
+          child: Text('Markets & Discovery'),
         ),
         actions: [
           Container(
@@ -114,7 +112,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: AppColors.secondaryContainer.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(6),
               border: Border.all(color: AppColors.secondary.withOpacity(0.4)),
             ),
             child: Row(
@@ -157,22 +155,15 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                             },
                           )
                         : null,
+                    fillColor: AppColors.surfaceContainer,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   ),
                 ),
               ),
               // Main Navigation Tabs (Discovery vs News)
-              TabBar(
+              PillTabBar(
                 controller: _tabController,
-                indicatorColor: AppColors.primaryBrand,
-                indicatorWeight: 2.5,
-                labelColor: AppColors.primary,
-                unselectedLabelColor: AppColors.outline,
-                labelStyle: AppTypography.labelSm.copyWith(fontWeight: FontWeight.w600),
-                tabs: const [
-                  Tab(text: 'All Assets'),
-                  Tab(text: 'Live News Feed'),
-                ],
+                labels: const ['All Assets', 'Live News Feed'],
               ),
             ],
           ),
@@ -236,12 +227,8 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
             ),
           ),
         // Horizontal Filter Chips Bar (All Assets, NSE, BSE, Crypto, US, Indices, ETFs)
-        Container(
+        SizedBox(
           height: 48,
-          decoration: const BoxDecoration(
-            color: AppColors.surfaceLowest,
-            border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
-          ),
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             scrollDirection: Axis.horizontal,
@@ -255,17 +242,14 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                 label: Text(
                   filter,
                   style: AppTypography.labelSm.copyWith(
-                    color: isSelected ? AppColors.primary : AppColors.outline,
+                    color: isSelected ? AppColors.onPrimary : AppColors.onSurfaceVariant,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     fontSize: 11,
                   ),
                 ),
                 selected: isSelected,
-                selectedColor: AppColors.primaryBrand.withOpacity(0.2),
+                selectedColor: AppColors.primaryBrand,
                 backgroundColor: AppColors.surfaceContainer,
-                side: BorderSide(
-                  color: isSelected ? AppColors.primaryBrand : AppColors.borderSubtle,
-                ),
                 onSelected: (val) {
                   if (val) {
                     HapticFeedback.selectionClick();
@@ -321,7 +305,6 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                           avatar: const Icon(Icons.north_west, size: 12, color: AppColors.outline),
                           label: Text(term, style: AppTypography.labelSm.copyWith(fontSize: 11, color: AppColors.onSurface)),
                           backgroundColor: AppColors.surfaceContainer,
-                          side: const BorderSide(color: AppColors.borderSubtle),
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           onPressed: () => _selectSearchTerm(term),
                         ),
@@ -384,9 +367,9 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
         ref.invalidate(instrumentSearchResultsProvider);
       },
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         itemCount: instruments.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 6),
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           final item = instruments[index];
           final currency = item.currency == 'USD' || item.category == 'US' || item.category == 'CRYPTO' ? '\$' : '₹';
@@ -408,7 +391,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
             lotSize: item.lotSize,
             tickSize: item.tickSize,
             currency: currency,
-            showSparkline: true,
+            showSparkline: false,
             showTradeButton: true,
             tradeButtonKey: ValueKey('order_btn_${item.symbol}'),
             onTap: () {
@@ -474,17 +457,14 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                 label: Text(
                   cat['label']!,
                   style: AppTypography.labelSm.copyWith(
-                    color: isSelected ? AppColors.primary : AppColors.outline,
+                    color: isSelected ? AppColors.onPrimary : AppColors.onSurfaceVariant,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     fontSize: 11,
                   ),
                 ),
                 selected: isSelected,
-                selectedColor: AppColors.primaryBrand.withOpacity(0.2),
+                selectedColor: AppColors.primaryBrand,
                 backgroundColor: AppColors.surfaceContainer,
-                side: BorderSide(
-                  color: isSelected ? AppColors.primaryBrand : AppColors.borderSubtle,
-                ),
                 onSelected: (val) {
                   if (val) {
                     HapticFeedback.selectionClick();
@@ -567,8 +547,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -588,7 +567,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: sentimentColor.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -636,9 +615,8 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceLowest,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: AppColors.borderSubtle),
+                        color: AppColors.surfaceHigh,
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         sym,

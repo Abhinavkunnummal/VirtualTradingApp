@@ -62,20 +62,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // App Icon & Brand
-                  const Center(
-                    child: TradeVerseLogo(size: 64),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: TradeVerseLogo(size: 56),
                   ),
-                  const SizedBox(height: 16),
-                  Center(
-                    child: Text('TradeVerse AI', style: AppTypography.displaySm),
-                  ),
-                  const SizedBox(height: 4),
-                  Center(
-                    child: Text(
-                      'Institutional-Grade Paper Trading Simulator',
-                      style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
-                    ),
+                  const SizedBox(height: 24),
+                  Text('Welcome back', style: AppTypography.displayLg),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Practise trading live markets with virtual money.',
+                    style: AppTypography.bodyLg.copyWith(color: AppColors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 28),
 
@@ -85,7 +81,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppColors.errorContainer.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: AppColors.errorContainer),
                       ),
                       child: Column(
@@ -127,8 +123,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ],
 
                   // Email Input
-                  Text('Email Address', style: AppTypography.labelSm),
-                  const SizedBox(height: 6),
+                  Text('Email Address', style: AppTypography.labelMd),
+                  const SizedBox(height: 8),
                   TextFormField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
@@ -146,8 +142,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 16),
 
                   // Password Input
-                  Text('Password', style: AppTypography.labelSm),
-                  const SizedBox(height: 6),
+                  Text('Password', style: AppTypography.labelMd),
+                  const SizedBox(height: 8),
                   TextFormField(
                     controller: _passwordController,
                     obscureText: _obscurePassword,
@@ -173,12 +169,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   // Log In Button
                   SizedBox(
-                    height: 50,
+                    height: 54,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryBrand,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: authState.isLoading ? null : _handleLogin,
                       child: authState.isLoading
@@ -194,11 +190,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   // Demo Mode Button
                   SizedBox(
-                    height: 48,
+                    height: 54,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.borderSubtle),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        side: const BorderSide(color: AppColors.outlineVariant),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: _handleDemoMode,
                       child: Row(

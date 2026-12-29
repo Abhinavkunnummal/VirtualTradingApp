@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tradeverse_mobile/core/theme/app_colors.dart';
 import 'package:tradeverse_mobile/core/theme/app_typography.dart';
+import 'package:tradeverse_mobile/core/widgets/app_surface.dart';
 import 'package:tradeverse_mobile/features/ai/presentation/providers/ai_provider.dart';
 import 'package:tradeverse_mobile/features/community/domain/community_models.dart';
 import 'package:tradeverse_mobile/features/community/presentation/providers/community_provider.dart';
@@ -37,7 +38,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainer,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (context, setSheetState) => SafeArea(
@@ -81,7 +82,17 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ChoiceChip(
-                        label: Text(sentiment, style: AppTypography.labelSm.copyWith(fontSize: 10)),
+                        label: Text(
+                          sentiment,
+                          style: AppTypography.labelSm.copyWith(
+                            fontSize: 10,
+                            color: !isSelected
+                                ? AppColors.onSurfaceVariant
+                                : sentiment == 'BULLISH'
+                                    ? AppColors.onSecondary
+                                    : Colors.white,
+                          ),
+                        ),
                         selected: isSelected,
                         selectedColor: sentiment == 'BULLISH'
                             ? AppColors.secondaryContainer
@@ -103,7 +114,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryBrand,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () async {
                     final text = _messageController.text.trim();
@@ -136,17 +147,9 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text('Community & Social Feed', style: AppTypography.headlineSm),
-        bottom: TabBar(
+        bottom: PillTabBar(
           controller: _tabController,
-          indicatorColor: AppColors.primaryBrand,
-          indicatorWeight: 2.5,
-          labelColor: AppColors.primary,
-          unselectedLabelColor: AppColors.outline,
-          labelStyle: AppTypography.labelSm.copyWith(fontWeight: FontWeight.bold),
-          tabs: const [
-            Tab(text: 'Trading Floor Rooms'),
-            Tab(text: 'AI Assistant & News'),
-          ],
+          labels: const ['Trading Floor Rooms', 'AI Assistant & News'],
         ),
       ),
       floatingActionButton: _tabController.index == 0
@@ -176,9 +179,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
     return Column(
       children: [
         // Horizontal Room Chips
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          color: AppColors.surfaceLowest,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
           child: roomsAsync.when(
             data: (rooms) => SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -198,7 +200,6 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
                       backgroundColor: AppColors.surfaceContainer,
                       selectedColor: AppColors.primaryBrand,
                       checkmarkColor: Colors.white,
-                      side: const BorderSide(color: AppColors.borderSubtle),
                       onSelected: (val) {
                         ref.read(selectedRoomIdProvider.notifier).state = r.roomId;
                       },
@@ -247,9 +248,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surfaceLowest,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle),
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,14 +260,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
               Expanded(
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 14,
-                      backgroundColor: AppColors.primaryBrand.withOpacity(0.2),
-                      child: Text(
-                        msg.authorName.isNotEmpty ? msg.authorName[0].toUpperCase() : 'T',
-                        style: AppTypography.labelSm.copyWith(color: AppColors.primary, fontWeight: FontWeight.bold),
-                      ),
-                    ),
+                    SymbolAvatar(symbol: msg.authorName.isNotEmpty ? msg.authorName : 'Trader', size: 32),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
@@ -284,7 +277,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
                           color: msg.sentiment == 'BULLISH'
                               ? AppColors.secondaryContainer.withOpacity(0.2)
                               : AppColors.tertiaryContainer.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           msg.sentiment!,
@@ -309,8 +302,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.surfaceContainer,
-                borderRadius: BorderRadius.circular(6),
+                color: AppColors.surfaceHigh,
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 msg.tradeTag!,
@@ -361,9 +354,9 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
             return ChoiceChip(
               label: Text(p),
               selected: isSelected,
-              selectedColor: AppColors.primaryBrand.withOpacity(0.2),
+              selectedColor: AppColors.primaryBrand,
               labelStyle: AppTypography.labelSm.copyWith(
-                color: isSelected ? AppColors.primary : AppColors.onSurface,
+                color: isSelected ? AppColors.onPrimary : AppColors.onSurface,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
               onSelected: (_) => ref.read(selectedAiPromptProvider.notifier).state = p,
@@ -377,9 +370,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
           data: (exp) => Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.surfaceContainer,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.primaryBrand.withOpacity(0.3)),
+              color: AppColors.surfaceHigh,
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,8 +393,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceLowest,
-                        borderRadius: BorderRadius.circular(4),
+                        color: AppColors.surfaceHighest,
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text('AI-GENERATED', style: AppTypography.labelSm.copyWith(fontSize: 9, color: AppColors.outline)),
                     ),
@@ -450,9 +442,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
           data: (review) => Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.surfaceLowest,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.borderSubtle),
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -465,7 +456,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: review.isConcentrated ? AppColors.tertiaryContainer.withOpacity(0.2) : AppColors.secondaryContainer.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         review.isConcentrated ? 'CONCENTRATED' : 'BALANCED',
@@ -514,9 +505,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLowest,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.borderSubtle),
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -528,7 +518,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
                           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                           decoration: BoxDecoration(
                             color: color.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(article.sentiment, style: AppTypography.labelSm.copyWith(color: color, fontSize: 9, fontWeight: FontWeight.bold)),
                         ),

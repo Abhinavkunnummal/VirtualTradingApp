@@ -302,7 +302,7 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.surfaceContainer,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: AppColors.borderSubtle),
         ),
         padding: const EdgeInsets.all(12),
@@ -331,7 +331,7 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
                         color: widget.status == 'LIVE'
                             ? AppColors.secondary.withOpacity(0.15)
                             : AppColors.warning.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                           color: widget.status == 'LIVE'
                               ? AppColors.secondary.withOpacity(0.3)
@@ -339,7 +339,7 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
                         ),
                       ),
                       child: Text(
-                        '${widget.status == 'DELAYED' ? 'DELAYED' : widget.status} • ${widget.selectedInterval.toUpperCase()}',
+                        '${widget.status} • ${widget.selectedInterval.toUpperCase()}',
                         style: AppTypography.labelSm.copyWith(
                           fontSize: 9,
                           color: widget.status == 'LIVE' ? AppColors.secondary : AppColors.warning,
@@ -388,12 +388,12 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
                               ),
                             );
                           },
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.all(5),
                             decoration: BoxDecoration(
                               color: AppColors.surfaceHighest,
-                              borderRadius: BorderRadius.circular(5),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(color: AppColors.borderSubtle),
                             ),
                             child: const Icon(
@@ -417,7 +417,7 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: AppColors.primaryBrand.withOpacity(0.08),
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: AppColors.primaryBrand.withOpacity(0.25)),
               ),
               child: Row(
@@ -464,7 +464,7 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                   decoration: BoxDecoration(
                     color: activeCandle.isBullish ? AppColors.secondary.withOpacity(0.15) : AppColors.tertiary.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(
                       color: activeCandle.isBullish ? AppColors.secondary.withOpacity(0.35) : AppColors.tertiary.withOpacity(0.35),
                     ),
@@ -628,12 +628,12 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
                       child: InkWell(
                         key: ValueKey('interval_$interval'),
                         onTap: () => widget.onIntervalChanged(interval),
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(8),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
                             color: isSelected ? AppColors.primaryBrand.withOpacity(0.2) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(5),
+                            borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: isSelected ? AppColors.primaryBrand : AppColors.borderSubtle,
                             ),
@@ -685,12 +685,12 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
                               widget.onIntervalChanged(defInterval);
                             }
                           },
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
                               color: isSelected ? AppColors.secondary.withOpacity(0.2) : Colors.transparent,
-                              borderRadius: BorderRadius.circular(5),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: isSelected ? AppColors.secondary : AppColors.borderSubtle,
                               ),
@@ -713,12 +713,12 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
                         child: InkWell(
                           key: const ValueKey('open_tradingview_pro_chip'),
                           onTap: widget.onOpenTradingView,
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: AppColors.zerodhaBlue.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(5),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(color: AppColors.zerodhaBlue),
                             ),
                             child: Row(
@@ -755,12 +755,12 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
     return InkWell(
       key: ValueKey('indicator_$label'),
       onTap: onTap,
-      borderRadius: BorderRadius.circular(5),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
           color: active ? color.withOpacity(0.18) : AppColors.surfaceLowest,
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(color: active ? color : AppColors.borderSubtle),
         ),
         child: Row(
@@ -1040,7 +1040,7 @@ class _CandlestickPainter extends CustomPainter {
       chartWidth + 3,
       latestY,
       latestColor,
-      Colors.white,
+      AppColors.background,
     );
 
     // 7. Touch crosshair & inspect badge
@@ -1404,7 +1404,7 @@ class _FullscreenChartViewState extends State<FullscreenChartView> {
                           color: widget.status == 'LIVE'
                               ? AppColors.secondary.withOpacity(0.15)
                               : AppColors.warning.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(6),
                           border: Border.all(
                             color: widget.status == 'LIVE'
                                 ? AppColors.secondary.withOpacity(0.3)
@@ -1412,7 +1412,7 @@ class _FullscreenChartViewState extends State<FullscreenChartView> {
                           ),
                         ),
                         child: Text(
-                          widget.status == 'DELAYED' ? 'DELAYED' : widget.status,
+                          widget.status,
                           style: AppTypography.labelSm.copyWith(
                             fontSize: 9,
                             color: widget.status == 'LIVE' ? AppColors.secondary : AppColors.warning,

@@ -26,7 +26,7 @@ void main() {
     // Verify Demo Mode banner & Virtual Capital Card
     expect(find.text('DEMO MODE'), findsOneWidget);
     expect(find.text('Virtual Capital (Simulated)'), findsOneWidget);
-    expect(find.text('₹1248750.00'), findsOneWidget);
+    expect(find.text('₹12,48,750.00'), findsOneWidget);
 
     // Verify Bottom Navigation Bar Destinations
     expect(find.text('Home'), findsOneWidget);

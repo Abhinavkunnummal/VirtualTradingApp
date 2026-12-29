@@ -70,11 +70,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   child: TradeVerseLogo(size: 48),
                 ),
                 const SizedBox(height: 14),
-                Text('Join TradeVerse AI', style: AppTypography.displaySm),
+                Text('Create your account', style: AppTypography.displayLg),
                 const SizedBox(height: 4),
                 Text(
-                  'Set up your institutional-grade virtual trading sandbox with zero real money risk.',
-                  style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
+                  'Pick your starting balance and trade with virtual money. No real money is ever at risk.',
+                  style: AppTypography.bodyLg.copyWith(color: AppColors.onSurfaceVariant),
                 ),
                 const SizedBox(height: 24),
 
@@ -84,7 +84,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: AppColors.errorContainer.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppColors.errorContainer),
                     ),
                     child: Column(
@@ -126,8 +126,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ],
 
                 // Full Name
-                Text('Full Name / Trader Handle', style: AppTypography.labelSm),
-                const SizedBox(height: 6),
+                Text('Full Name / Trader Handle', style: AppTypography.labelMd),
+                const SizedBox(height: 8),
                 TextFormField(
                   controller: _nameController,
                   style: AppTypography.bodyLg,
@@ -143,8 +143,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 16),
 
                 // Email
-                Text('Email Address', style: AppTypography.labelSm),
-                const SizedBox(height: 6),
+                Text('Email Address', style: AppTypography.labelMd),
+                const SizedBox(height: 8),
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -162,8 +162,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 16),
 
                 // Password
-                Text('Password', style: AppTypography.labelSm),
-                const SizedBox(height: 6),
+                Text('Password', style: AppTypography.labelMd),
+                const SizedBox(height: 8),
                 TextFormField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
@@ -188,7 +188,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 20),
 
                 // Starting Capital Selector
-                Text('Initial Virtual Sandbox Capital', style: AppTypography.labelSm),
+                Text('Initial Virtual Sandbox Capital', style: AppTypography.labelMd),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -208,7 +208,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryBrand,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: authState.isLoading ? null : _handleRegister,
                     child: authState.isLoading
@@ -254,12 +254,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return Expanded(
       child: InkWell(
         onTap: () => setState(() => _startingCapital = amount),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: isSelected ? AppColors.primaryBrand.withOpacity(0.18) : AppColors.surfaceContainer,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected ? AppColors.primaryBrand : AppColors.borderSubtle,
               width: isSelected ? 1.5 : 1.0,

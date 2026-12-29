@@ -10,13 +10,11 @@ class DemoModeBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceLowest,
-        border: Border(
-          bottom: BorderSide(color: AppColors.borderSubtle),
-        ),
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
@@ -25,12 +23,11 @@ class DemoModeBanner extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.warning.withOpacity(0.15),
               borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: AppColors.warning.withOpacity(0.3)),
             ),
             child: Text(
               'DEMO MODE',
               style: AppTypography.labelSm.copyWith(
-                fontSize: 9,
+                fontSize: 10,
                 color: AppColors.warning,
                 fontWeight: FontWeight.bold,
               ),
@@ -51,7 +48,7 @@ class DemoModeBanner extends StatelessWidget {
               child: Text(
                 'Log in',
                 style: AppTypography.labelSm.copyWith(
-                  fontSize: 10,
+                  fontSize: 12,
                   color: AppColors.primary,
                   fontWeight: FontWeight.bold,
                 ),

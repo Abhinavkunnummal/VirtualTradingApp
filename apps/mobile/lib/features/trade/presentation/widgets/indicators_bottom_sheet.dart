@@ -61,7 +61,7 @@ class _IndicatorsBottomSheetState extends State<IndicatorsBottomSheet> {
         child: Container(
           decoration: const BoxDecoration(
             color: AppColors.surfaceContainer,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
           padding: EdgeInsets.only(
             left: 16,
@@ -145,7 +145,7 @@ class _IndicatorsBottomSheetState extends State<IndicatorsBottomSheet> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: AppColors.tvCardBg,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: ind.isEnabled
                           ? color.withOpacity(0.4)
@@ -280,7 +280,7 @@ class _IndicatorsBottomSheetState extends State<IndicatorsBottomSheet> {
             height: 44,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.zerodhaBlue,
+                backgroundColor: AppColors.primaryBrand,
                 foregroundColor: Colors.white,
                 shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
               ),
