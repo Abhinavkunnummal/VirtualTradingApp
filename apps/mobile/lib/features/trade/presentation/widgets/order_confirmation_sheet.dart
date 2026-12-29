@@ -172,7 +172,7 @@ class OrderConfirmationSheet extends StatelessWidget {
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
                     color: (isProfit ? AppColors.secondary : AppColors.tertiary).withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                       color: (isProfit ? AppColors.secondary : AppColors.tertiary).withOpacity(0.4),
                     ),
@@ -211,7 +211,7 @@ class OrderConfirmationSheet extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
                             color: (isProfit ? AppColors.secondary : AppColors.tertiary).withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             '${isProfit ? '+' : ''}${realizedPnlPercent!.toStringAsFixed(2)}%',
@@ -229,8 +229,7 @@ class OrderConfirmationSheet extends StatelessWidget {
               Container(
                 decoration: BoxDecoration(
                   color: AppColors.surfaceLowest,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.borderSubtle),
+                  borderRadius: BorderRadius.circular(18),
                 ),
                 padding: const EdgeInsets.all(14),
                 child: Column(
@@ -264,8 +263,7 @@ class OrderConfirmationSheet extends StatelessWidget {
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.onSurface,
-                        side: const BorderSide(color: AppColors.borderSubtle),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
                       ),
                       onPressed: () {
@@ -284,7 +282,7 @@ class OrderConfirmationSheet extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryBrand,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
                       ),
                       onPressed: () => Navigator.of(context).pop(),

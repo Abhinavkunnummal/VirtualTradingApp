@@ -63,6 +63,22 @@ describe('Live data accuracy', () => {
     expect(quote?.change).toBeCloseTo(1);
   });
 
+  it('reports a closed exchange once the final price has settled', () => {
+    const start = utc('2026-12-24T03:45:00Z');
+    const end = utc('2026-12-24T10:00:00Z');
+    const meta = {
+      regularMarketPrice: 1228.8,
+      regularMarketTime: end,
+      currentTradingPeriod: { pre: { start, end: start }, regular: { start, end }, post: { start: end, end } },
+    };
+    const closedAt = (iso: string) => parseYahooMeta(meta, [], utc(iso))?.marketClosed;
+    expect(closedAt('2026-12-24T03:00:00Z')).toBe(true);
+    expect(closedAt('2026-12-24T06:00:00Z')).toBe(false);
+    expect(closedAt('2026-12-24T10:10:00Z')).toBe(false); // Yahoo has not caught up yet
+    expect(closedAt('2026-12-26T06:00:00Z')).toBe(true);
+    expect(parseYahooMeta({ regularMarketPrice: 1 })?.marketClosed).toBe(false);
+  });
+
   it('batches lookups and resolves unknown keys to null', async () => {
     const run = jest.fn(async (keys: string[]) => new Map(keys.filter((k) => k !== 'x').map((k) => [k, k + '!'])));
     const batcher = new Batcher<string>(run, 2, 1);

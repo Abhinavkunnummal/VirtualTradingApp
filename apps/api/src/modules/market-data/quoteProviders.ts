@@ -130,6 +130,19 @@ export interface YahooQuote {
   currency: string;
   name?: string;
   timestamp: number;
+  marketClosed: boolean;
+}
+
+/** Yahoo runs up to 15 minutes behind, so the final price appears some time after the bell. */
+const YAHOO_SETTLE_SECONDS = 20 * 60;
+
+/** Reads the exchange's own trading period, which also covers holidays. */
+function isYahooMarketClosed(meta: any, now: number): boolean {
+  const period = meta?.currentTradingPeriod;
+  const start = Number(period?.pre?.start ?? period?.regular?.start);
+  const end = Number(period?.post?.end ?? period?.regular?.end);
+  if (!(start > 0) || !(end > 0)) return false;
+  return now < start || now >= end + YAHOO_SETTLE_SECONDS;
 }
 
 async function yahooGet(path: string, timeoutMs = 6000): Promise<any> {
@@ -148,7 +161,11 @@ async function yahooGet(path: string, timeoutMs = 6000): Promise<any> {
   throw new Error('Yahoo Finance unreachable');
 }
 
-export function parseYahooMeta(meta: any, closes: (number | null)[] = []): YahooQuote | null {
+export function parseYahooMeta(
+  meta: any,
+  closes: (number | null)[] = [],
+  now = Math.floor(Date.now() / 1000)
+): YahooQuote | null {
   const price = Number(meta?.regularMarketPrice);
   if (!(price > 0)) return null;
   // previousClose is unreliable for futures, so derive the change from the reported percentage.
@@ -168,7 +185,8 @@ export function parseYahooMeta(meta: any, closes: (number | null)[] = []): Yahoo
     volume: Number(meta.regularMarketVolume ?? 0),
     currency: meta.currency || 'USD',
     name: meta.longName || meta.shortName,
-    timestamp: Number(meta.regularMarketTime) || Math.floor(Date.now() / 1000),
+    timestamp: Number(meta.regularMarketTime) || now,
+    marketClosed: isYahooMarketClosed(meta, now),
   };
 }
 

@@ -20,19 +20,8 @@ class TradeVerseLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF101419),
+        color: AppColors.surfaceHigh,
         borderRadius: BorderRadius.circular(size * 0.26),
-        border: Border.all(
-          color: const Color(0xFF6C63FF).withOpacity(0.4),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF6C63FF).withOpacity(0.2),
-            blurRadius: size * 0.3,
-            spreadRadius: 1,
-          ),
-        ],
       ),
       child: CustomPaint(
         size: Size(size, size),
@@ -67,7 +56,7 @@ class TradeVerseLogo extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF6C63FF), Color(0xFF8B85FF)],
+              colors: [AppColors.primaryBrand, AppColors.zerodhaBlue],
             ),
             borderRadius: BorderRadius.circular(size * 0.12),
           ),
@@ -94,17 +83,17 @@ class _TradeVerseLogoPainter extends CustomPainter {
 
     // Violet accent paint
     final violetPaint = Paint()
-      ..color = const Color(0xFF6C63FF)
+      ..color = AppColors.zerodhaBlue
       ..style = PaintingStyle.fill;
 
     // Cyan accent paint
     final cyanPaint = Paint()
-      ..color = const Color(0xFF00F5D4)
+      ..color = AppColors.secondary
       ..style = PaintingStyle.fill;
 
     // Wick paint
     final wickPaint = Paint()
-      ..color = const Color(0xFF6C63FF).withOpacity(0.7)
+      ..color = AppColors.zerodhaBlue.withOpacity(0.7)
       ..strokeWidth = w * 0.04
       ..style = PaintingStyle.stroke;
 
@@ -144,7 +133,7 @@ class _TradeVerseLogoPainter extends CustomPainter {
 
     // Cyan wick
     final cyanWickPaint = Paint()
-      ..color = const Color(0xFF00F5D4)
+      ..color = AppColors.secondary
       ..strokeWidth = w * 0.04
       ..style = PaintingStyle.stroke;
     canvas.drawLine(
@@ -159,7 +148,7 @@ class _TradeVerseLogoPainter extends CustomPainter {
       Radius.circular(w * 0.03),
     );
     final mutedViolet = Paint()
-      ..color = const Color(0xFF6C63FF).withOpacity(0.5)
+      ..color = AppColors.zerodhaBlue.withOpacity(0.5)
       ..style = PaintingStyle.fill;
     canvas.drawRRect(leftRect, mutedViolet);
   }

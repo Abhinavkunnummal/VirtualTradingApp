@@ -118,8 +118,7 @@ class WatchlistSkeleton extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppColors.surfaceContainer,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.borderSubtle),
+              borderRadius: BorderRadius.circular(20),
             ),
             child: const Row(
               children: [
@@ -174,8 +173,7 @@ class HoldingsSkeleton extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppColors.surfaceContainer,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.borderSubtle),
+              borderRadius: BorderRadius.circular(20),
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,8 +230,7 @@ class OrdersSkeleton extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppColors.surfaceContainer,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.borderSubtle),
+              borderRadius: BorderRadius.circular(20),
             ),
             child: const Row(
               children: [
@@ -277,8 +274,7 @@ class ChartSkeleton extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: AppColors.surfaceContainer,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.borderSubtle),
+          borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
           children: [
@@ -304,7 +300,7 @@ class ChartSkeleton extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   color: AppColors.shimmerBase,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),

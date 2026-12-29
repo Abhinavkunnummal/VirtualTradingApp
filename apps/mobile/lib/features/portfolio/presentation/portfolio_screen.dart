@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tradeverse_mobile/core/network/live_ticker_service.dart';
 import 'package:tradeverse_mobile/core/theme/app_colors.dart';
 import 'package:tradeverse_mobile/core/theme/app_typography.dart';
+import 'package:tradeverse_mobile/core/widgets/app_surface.dart';
 import 'package:tradeverse_mobile/core/widgets/app_shimmer.dart';
 import 'package:tradeverse_mobile/core/widgets/empty_state_view.dart';
 import 'package:tradeverse_mobile/shared/widgets/error_state_widget.dart';
@@ -20,31 +21,6 @@ class PortfolioScreen extends ConsumerStatefulWidget {
 
 class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-
-  final List<Map<String, dynamic>> _positions = [
-    {
-      'symbol': 'NIFTY 24850 CE',
-      'exchange': 'NFO',
-      'product': 'MIS',
-      'qty': 75,
-      'avg': 142.50,
-      'ltp': 164.20,
-      'pnl': 1627.50,
-      'pnlPct': 15.22,
-      'isPos': true,
-    },
-    {
-      'symbol': 'INFY',
-      'exchange': 'NSE',
-      'product': 'MIS (5x)',
-      'qty': 100,
-      'avg': 1872.00,
-      'ltp': 1885.20,
-      'pnl': 1320.00,
-      'pnlPct': 0.70,
-      'isPos': true,
-    },
-  ];
 
   @override
   void initState() {
@@ -69,7 +45,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainer,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) {
         final amountController = TextEditingController(text: '100000');
@@ -118,7 +94,6 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                     final label = '+₹${(amt / 1000).toStringAsFixed(0)}K';
                     return ActionChip(
                       backgroundColor: AppColors.surfaceLowest,
-                      side: const BorderSide(color: AppColors.borderSubtle),
                       label: Text(label, style: AppTypography.labelSm.copyWith(color: AppColors.primary)),
                       onPressed: () {
                         HapticFeedback.selectionClick();
@@ -188,7 +163,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainer,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) {
         final amountController = TextEditingController(
@@ -247,7 +222,6 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                           : '₹${(amt / 1000).toStringAsFixed(0)}K';
                       return ActionChip(
                         backgroundColor: AppColors.surfaceLowest,
-                        side: const BorderSide(color: AppColors.borderSubtle),
                         label: Text(label, style: AppTypography.labelSm.copyWith(color: AppColors.primary)),
                         onPressed: () {
                           HapticFeedback.selectionClick();
@@ -291,7 +265,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                       icon: const Icon(Icons.arrow_circle_down_outlined, size: 18),
                       label: const Text('Withdraw Virtual Funds'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.tertiary,
+                        backgroundColor: AppColors.tertiaryContainer,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
@@ -339,7 +313,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainer,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Consumer(
         builder: (context, ref, _) {
@@ -388,7 +362,6 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                               decoration: BoxDecoration(
                                 color: AppColors.surfaceLowest,
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: AppColors.borderSubtle),
                               ),
                               child: Row(
                                 children: [
@@ -460,7 +433,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainer,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => SafeArea(
         top: false,
@@ -541,11 +514,6 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
             onPressed: _showTopUpModal,
           ),
           IconButton(
-            icon: const Icon(Icons.history),
-            tooltip: 'Transaction History',
-            onPressed: _showTransactionsSheet,
-          ),
-          IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Reset Capital',
             onPressed: _showResetCapitalModal,
@@ -559,24 +527,16 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
             headerSliverBuilder: (context, _) => [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   child: _buildPortfolioSummary(portfolio),
                 ),
               ),
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _SliverAppBarDelegate(
-                  TabBar(
+                  PillTabBar(
                     controller: _tabController,
-                    indicatorColor: AppColors.primaryBrand,
-                    indicatorWeight: 2.5,
-                    labelColor: AppColors.primary,
-                    unselectedLabelColor: AppColors.outline,
-                    labelStyle: AppTypography.labelSm.copyWith(fontWeight: FontWeight.w600),
-                    tabs: const [
-                      Tab(text: 'Holdings (Delivery)'),
-                      Tab(text: 'Positions (Intraday)'),
-                    ],
+                    labels: const ['Holdings (Delivery)', 'Positions (Intraday)'],
                   ),
                 ),
               ),
@@ -585,7 +545,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
               controller: _tabController,
               children: [
                 _buildHoldingsList(portfolio.holdings, liveQuotes),
-                _buildPositionsList(portfolio.holdings, liveQuotes),
+                _buildHoldingsList(portfolio.holdings, liveQuotes, showProduct: true),
               ],
             ),
           ),
@@ -604,181 +564,159 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
   }
 
   Widget _buildPortfolioSummary(PortfolioModel portfolio) {
-    final isPos = portfolio.totalPnl >= 0;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Total Account Value',
-                  style: AppTypography.labelMd.copyWith(color: AppColors.outline),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceLowest,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text('Simulated', style: AppTypography.labelSm.copyWith(fontSize: 10, color: AppColors.primary)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '₹${portfolio.totalPortfolioValue.toStringAsFixed(2)}',
-            style: AppTypography.numericTicker.copyWith(fontSize: 26, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
+    return Column(
+      children: [
+        HeroCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${isPos ? '+' : ''}₹${portfolio.totalPnl.toStringAsFixed(2)} (${portfolio.totalPnlPercent}%)',
-                style: AppTypography.numericTable.copyWith(
-                  color: isPos ? AppColors.secondary : AppColors.tertiary,
-                  fontWeight: FontWeight.bold,
+                'Total Account Value',
+                style: AppTypography.labelMd.copyWith(color: AppColors.onPrimaryContainer),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  formatRupees(portfolio.totalPortfolioValue),
+                  style: AppTypography.numericHeadline.copyWith(fontSize: 32, height: 1.2, color: Colors.white),
                 ),
               ),
-              Text('Unrealized P&L', style: AppTypography.labelSm),
+              const SizedBox(height: 8),
+              HeroChangePill(
+                value: portfolio.totalPnl,
+                text:
+                    '${formatRupees(portfolio.totalPnl, signed: true)} (${portfolio.totalPnlPercent.toStringAsFixed(2)}%)',
+              ),
+              const SizedBox(height: 18),
+              _buildAllocationBar(portfolio),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: HeroMetric(label: 'Cash', value: formatRupees(portfolio.availableCash))),
+                  const SizedBox(width: 12),
+                  Expanded(child: HeroMetric(label: 'Invested', value: formatRupees(portfolio.investedValue))),
+                  const SizedBox(width: 12),
+                  Expanded(child: HeroMetric(label: 'Started with', value: formatRupees(portfolio.startingCapital))),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Divider(color: AppColors.borderSubtle),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(child: _buildMetric('Virtual Cash', '₹${portfolio.availableCash.toStringAsFixed(2)}')),
-              const SizedBox(width: 8),
-              Expanded(child: _buildMetric('Invested', '₹${portfolio.investedValue.toStringAsFixed(2)}')),
-              const SizedBox(width: 8),
-              Expanded(child: _buildMetric('Starting Capital', '₹${portfolio.startingCapital.toStringAsFixed(2)}')),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.add_circle_outline, size: 16),
-                  label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Add Virtual Funds')),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryBrand,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 48,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
                   onPressed: () {
                     HapticFeedback.lightImpact();
                     _showTopUpModal();
                   },
+                  child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Add Virtual Funds')),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.arrow_circle_down_outlined, size: 16),
-                  label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Withdraw')),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.borderSubtle),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SizedBox(
+                height: 48,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
                   onPressed: () {
                     HapticFeedback.lightImpact();
                     _showWithdrawModal(portfolio.availableCash);
                   },
+                  child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Withdraw')),
                 ),
               ),
-              const SizedBox(width: 8),
-              IconButton(
-                icon: const Icon(Icons.receipt_long_outlined, size: 20),
-                tooltip: 'Transaction History',
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.surfaceLowest,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: const BorderSide(color: AppColors.borderSubtle),
-                  ),
-                ),
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  _showTransactionsSheet();
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.list_alt, size: 16, color: AppColors.primary),
-              label: Text(
-                'View Orders & Positions',
-                style: AppTypography.labelMd.copyWith(color: AppColors.primary),
-              ),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.primaryBrand),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                context.push('/orders');
-              },
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMetric(String label, String value, {Color? color}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: AppTypography.labelSm.copyWith(fontSize: 10),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          ],
         ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            value,
-            style: AppTypography.numericTable.copyWith(
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-              color: color ?? AppColors.onSurface,
-            ),
-          ),
+        const SizedBox(height: 12),
+        _buildLinkRow(
+          icon: Icons.list_alt_rounded,
+          label: 'View Orders & Positions',
+          onTap: () {
+            HapticFeedback.selectionClick();
+            context.push('/orders');
+          },
+        ),
+        const SizedBox(height: 8),
+        _buildLinkRow(
+          icon: Icons.receipt_long_outlined,
+          label: 'Transaction History',
+          onTap: () {
+            HapticFeedback.lightImpact();
+            _showTransactionsSheet();
+          },
         ),
       ],
     );
   }
 
-  Widget _buildHoldingsList(List<HoldingModel> holdings, Map<String, LiveQuote> liveQuotes) {
+  /// Share of the account that is invested; the rest of the bar is cash.
+  Widget _buildAllocationBar(PortfolioModel portfolio) {
+    final total = portfolio.investedValue + portfolio.availableCash;
+    final invested = total > 0 ? (portfolio.investedValue / total).clamp(0.0, 1.0) : 0.0;
+    return Semantics(
+      label: '${(invested * 100).toStringAsFixed(0)} percent invested',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: LinearProgressIndicator(
+          value: invested,
+          minHeight: 8,
+          color: Colors.white,
+          backgroundColor: Colors.white.withOpacity(0.24),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLinkRow({required IconData icon, required String label, required VoidCallback onTap}) {
+    return Material(
+      color: AppColors.surfaceContainer,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: AppColors.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppTypography.labelMd.copyWith(fontSize: 14),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.outline),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHoldingsList(
+    List<HoldingModel> holdings,
+    Map<String, LiveQuote> liveQuotes, {
+    bool showProduct = false,
+  }) {
     if (holdings.isEmpty) {
       return EmptyStateView(
         icon: Icons.account_balance_wallet_outlined,
-        title: 'No Active Holdings',
-        message: 'Your virtual portfolio has no delivery positions. Execute simulated trades to start investing.',
+        title: showProduct ? 'No Open Positions' : 'No Active Holdings',
+        message: 'Your virtual portfolio is empty. Execute simulated trades to start investing.',
         actionLabel: 'Discover Markets',
         onAction: () {
           HapticFeedback.lightImpact();
@@ -788,7 +726,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       itemCount: holdings.length,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
@@ -806,202 +744,76 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
         final isPos = pnl >= 0;
 
         return Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.surfaceLowest,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.borderSubtle),
+            color: AppColors.surfaceContainer,
+            borderRadius: BorderRadius.circular(18),
           ),
-          child: Column(
+          child: Row(
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  Text(
-                    h.symbol,
-                    style: AppTypography.headlineSm.copyWith(fontSize: 14),
-                  ),
-                  Text('(${h.quantity} Lot)', style: AppTypography.labelSm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: AppColors.secondary.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: Text(
-                      'LIVE',
-                      style: AppTypography.labelSm.copyWith(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.secondary,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${isPos ? '+' : ''}$currency${pnl.toStringAsFixed(2)} (${pnlPct.toStringAsFixed(2)}%)',
-                    style: AppTypography.numericTable.copyWith(
-                      color: isPos ? AppColors.secondary : AppColors.tertiary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
+              SymbolAvatar(symbol: h.symbol),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Avg: $currency${h.averageBuyPrice.toStringAsFixed(2)}', style: AppTypography.labelSm),
-                    const SizedBox(width: 12),
-                    Text('LTP: $currency${ltp.toStringAsFixed(2)}', style: AppTypography.numericTable.copyWith(fontSize: 12)),
-                    const SizedBox(width: 12),
                     Text(
-                      'Cur Val: $currency${currentVal.toStringAsFixed(2)}',
-                      style: AppTypography.numericTable.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
+                      h.symbol,
+                      style: AppTypography.headlineSm.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      showProduct ? '${h.quantity} lots • ${h.product}' : '${h.quantity} lots',
+                      style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Avg $currency${h.averageBuyPrice.toStringAsFixed(2)}',
+                      style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildPositionsList(List<HoldingModel> holdings, Map<String, LiveQuote> liveQuotes) {
-    final displayItems = holdings.isNotEmpty ? holdings : _positions;
-
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: displayItems.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final item = displayItems[index];
-        if (item is HoldingModel) {
-          final symKey = item.symbol.toUpperCase();
-          final isCrypto = symKey.contains('/') || ['BTC', 'ETH', 'SOL'].any((c) => symKey.contains(c));
-          final currency = (isCrypto || item.exchange == 'US') ? '\$' : '₹';
-
-          final liveQuote = liveQuotes[symKey];
-          final ltp = (liveQuote != null && liveQuote.price > 0) ? liveQuote.price : item.ltp;
-          final invested = item.quantity * item.averageBuyPrice;
-          final currentVal = item.quantity * ltp;
-          final pnl = currentVal - invested;
-          final pnlPct = invested > 0 ? (pnl / invested) * 100 : 0.0;
-          final isPos = pnl >= 0;
-
-          return Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceLowest,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.borderSubtle),
-            ),
-            child: Column(
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 6,
-                  runSpacing: 4,
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      item.symbol,
-                      style: AppTypography.headlineSm.copyWith(fontSize: 14),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryBrand.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
                       child: Text(
-                        'CNC/MIS',
-                        style: AppTypography.labelSm.copyWith(fontSize: 9, color: AppColors.primary),
+                        '$currency${currentVal.toStringAsFixed(2)}',
+                        style: AppTypography.numericTable.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
                       ),
                     ),
-                    Text('(${item.quantity} Lot)', style: AppTypography.labelSm),
-                    Text(
-                      '${isPos ? '+' : ''}$currency${pnl.toStringAsFixed(2)} (${pnlPct.toStringAsFixed(2)}%)',
-                      style: AppTypography.numericTable.copyWith(
-                        color: isPos ? AppColors.secondary : AppColors.tertiary,
-                        fontWeight: FontWeight.bold,
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${isPos ? '+' : ''}$currency${pnl.toStringAsFixed(2)} (${pnlPct.toStringAsFixed(2)}%)',
+                        style: AppTypography.numericTable.copyWith(
+                          color: isPos ? AppColors.secondary : AppColors.tertiary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'LTP $currency${ltp.toStringAsFixed(2)}',
+                        style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: [
-                      Text('Avg: $currency${item.averageBuyPrice.toStringAsFixed(2)}', style: AppTypography.labelSm),
-                      const SizedBox(width: 12),
-                      Text('LTP: $currency${ltp.toStringAsFixed(2)}', style: AppTypography.numericTable.copyWith(fontSize: 12)),
-                      const SizedBox(width: 12),
-                      Text('Val: $currency${currentVal.toStringAsFixed(2)}', style: AppTypography.labelSm),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        final p = item as Map<String, dynamic>;
-        final isPos = p['isPos'] as bool;
-        return Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceLowest,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.borderSubtle),
-          ),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Text(p['symbol'] as String, style: AppTypography.headlineSm.copyWith(fontSize: 14)),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryBrand.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          p['product'] as String,
-                          style: AppTypography.labelSm.copyWith(fontSize: 9, color: AppColors.primary),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '${isPos ? '+' : ''}₹${(p['pnl'] as num).toStringAsFixed(2)} (${p['pnlPct']}%)',
-                    style: AppTypography.numericTable.copyWith(
-                      color: isPos ? AppColors.secondary : AppColors.tertiary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Avg: ₹${p['avg']}', style: AppTypography.labelSm),
-                  Text('LTP: ₹${p['ltp']}', style: AppTypography.numericTable.copyWith(fontSize: 12)),
-                  Text('${p['qty']} Qty', style: AppTypography.labelSm),
-                ],
               ),
             ],
           ),
@@ -1012,7 +824,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
 }
 
 class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
-  final TabBar tabBar;
+  final PillTabBar tabBar;
 
   _SliverAppBarDelegate(this.tabBar);
 

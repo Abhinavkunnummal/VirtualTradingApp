@@ -18,6 +18,15 @@ class LiveQuote {
   final DateTime timestamp;
   final String status;
 
+  /// Text for the feed badge, or null when the server has not said.
+  String? get feedLabel => switch (status) {
+        'LIVE' => 'LIVE',
+        'DELAYED' => 'DELAYED',
+        'CLOSED' => 'MARKET CLOSED',
+        'SIMULATED' => 'SIMULATED',
+        _ => null,
+      };
+
   const LiveQuote({
     required this.symbol,
     required this.price,
@@ -342,7 +351,8 @@ class LiveQuotesNotifier extends StateNotifier<Map<String, LiveQuote>> {
                   'time': activeQuote.timestamp.millisecondsSinceEpoch ~/ 1000,
                   'close': activeQuote.price,
                   'aligned': false,
-                  'delayed': activeQuote.status != 'LIVE',
+                  'delayed': activeQuote.status != 'LIVE' &&
+                      activeQuote.status != 'CLOSED',
                 };
                 for (final listener in List.of(_chartTickListeners)) {
                   listener(tickPayload);

@@ -22,7 +22,8 @@ export interface MarketQuote {
   bid: number;
   ask: number;
   currency: string;
-  status: 'SIMULATED' | 'DELAYED' | 'LIVE' | 'HISTORICAL' | 'HYBRID';
+  /** CLOSED means the exchange is shut and this is the last price of its latest session. */
+  status: 'SIMULATED' | 'DELAYED' | 'LIVE' | 'CLOSED' | 'HISTORICAL' | 'HYBRID';
   timestamp: string;
 }
 

@@ -22,7 +22,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainer,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) {
         final screenHeight = MediaQuery.of(context).size.height;
@@ -50,7 +50,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: AppColors.primaryBrand.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           'MODULE ${module.order} • ${module.category}',
@@ -106,8 +106,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceLowest,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.borderSubtle),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,7 +138,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryBrand,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: () {
                       Navigator.of(ctx).pop();
@@ -169,7 +168,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainer,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
@@ -228,12 +227,12 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                           : () {
                               setModalState(() => selectedOption = idx);
                             },
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(12),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
                           color: tileColor,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: borderColor),
                         ),
                         child: Row(
@@ -256,7 +255,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: isCorrect ? AppColors.secondary.withOpacity(0.1) : AppColors.error.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: isCorrect ? AppColors.secondary : AppColors.error),
                     ),
                     child: Column(
@@ -293,7 +292,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryBrand,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: selectedOption == null
                         ? null
@@ -331,7 +330,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainer,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
@@ -386,7 +385,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                             hintText: 'e.g. How does 5x leverage work?',
                             filled: true,
                             fillColor: AppColors.surfaceLowest,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                           ),
                           onSubmitted: (val) async {
                             if (val.trim().isEmpty) return;
@@ -428,8 +427,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
                                   color: AppColors.surfaceLowest,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: AppColors.borderSubtle),
+                                  borderRadius: BorderRadius.circular(18),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,7 +456,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
                                         color: AppColors.surfaceContainer,
-                                        borderRadius: BorderRadius.circular(8),
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: Row(
                                         children: [
@@ -546,10 +544,10 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
 
             return Container(
               decoration: BoxDecoration(
-                color: AppColors.surfaceLowest,
-                borderRadius: BorderRadius.circular(12),
+                color: AppColors.surfaceContainer,
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: isDone ? AppColors.secondary.withOpacity(0.5) : AppColors.borderSubtle,
+                  color: isDone ? AppColors.secondary.withOpacity(0.5) : Colors.transparent,
                 ),
               ),
               child: ListTile(
@@ -559,7 +557,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: isDone ? AppColors.secondary.withOpacity(0.15) : AppColors.surfaceContainer,
+                    color: isDone ? AppColors.secondary.withOpacity(0.15) : AppColors.surfaceHigh,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
@@ -582,8 +580,8 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceContainer,
-                          borderRadius: BorderRadius.circular(4),
+                          color: AppColors.surfaceHigh,
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           mod.category,

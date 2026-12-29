@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tradeverse_mobile/core/network/live_ticker_service.dart';
 import 'package:tradeverse_mobile/core/theme/app_colors.dart';
 import 'package:tradeverse_mobile/core/theme/app_typography.dart';
+import 'package:tradeverse_mobile/core/widgets/app_surface.dart';
 import 'package:tradeverse_mobile/core/widgets/app_shimmer.dart';
 import 'package:tradeverse_mobile/core/widgets/empty_state_view.dart';
 import 'package:tradeverse_mobile/features/markets/domain/market_models.dart';
@@ -162,28 +163,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
             },
           ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
-          child: Container(
-            decoration: const BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: AppColors.borderSubtle, width: 1.0),
-              ),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: AppColors.primaryBrand,
-              indicatorWeight: 2.5,
-              labelColor: AppColors.primary,
-              unselectedLabelColor: AppColors.outline,
-              labelStyle: AppTypography.labelSm.copyWith(fontWeight: FontWeight.w600),
-              tabs: [
-                Tab(text: 'Positions (${holdings.length})'),
-                const Tab(text: 'Orders'),
-                const Tab(text: 'History'),
-              ],
-            ),
-          ),
+        bottom: PillTabBar(
+          controller: _tabController,
+          labels: ['Positions (${holdings.length})', 'Orders', 'History'],
         ),
       ),
       body: SafeArea(
@@ -231,8 +213,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.borderSubtle),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         children: [
@@ -365,9 +346,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
 
         return Container(
           decoration: BoxDecoration(
-            color: AppColors.surfaceLowest,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderSubtle),
+            color: AppColors.surfaceContainer,
+            borderRadius: BorderRadius.circular(18),
           ),
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -390,9 +370,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceContainer,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: AppColors.borderSubtle),
+                            color: AppColors.surfaceHigh,
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             holding.product,
@@ -542,7 +521,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
                     icon: const Icon(Icons.close, size: 14),
                     label: const Text('Sell / Square off'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.tertiary,
+                      backgroundColor: AppColors.tertiaryContainer,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       visualDensity: VisualDensity.compact,
@@ -574,11 +553,15 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(f, style: AppTypography.labelSm.copyWith(fontSize: 11)),
+                    label: Text(
+                      f,
+                      style: AppTypography.labelSm.copyWith(
+                        color: isSelected ? AppColors.onPrimary : AppColors.onSurfaceVariant,
+                      ),
+                    ),
                     selected: isSelected,
-                    selectedColor: AppColors.primaryBrand.withOpacity(0.2),
+                    selectedColor: AppColors.primaryBrand,
                     backgroundColor: AppColors.surfaceContainer,
-                    side: BorderSide(color: isSelected ? AppColors.primaryBrand : AppColors.borderSubtle),
                     onSelected: (val) {
                       if (val) {
                         HapticFeedback.selectionClick();
@@ -635,9 +618,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
 
                   return Container(
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceLowest,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.borderSubtle),
+                      color: AppColors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     padding: const EdgeInsets.all(12),
                     child: Row(
@@ -656,7 +638,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
                                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: (isBuy ? AppColors.secondary : AppColors.tertiary).withOpacity(0.15),
-                                      borderRadius: BorderRadius.circular(4),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       isBuy ? 'BUY' : 'SELL',
@@ -694,7 +676,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
                                 color: isPending
                                     ? AppColors.warning.withOpacity(0.15)
                                     : (status == 'FILLED' ? AppColors.secondary.withOpacity(0.15) : AppColors.outline.withOpacity(0.15)),
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
                                 status,
@@ -767,9 +749,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
 
             return Container(
               decoration: BoxDecoration(
-                color: AppColors.surfaceLowest,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.borderSubtle),
+                color: AppColors.surfaceContainer,
+                borderRadius: BorderRadius.circular(14),
               ),
               padding: const EdgeInsets.all(12),
               child: Row(
@@ -791,8 +772,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
-                                color: AppColors.surfaceContainer,
-                                borderRadius: BorderRadius.circular(4),
+                                color: AppColors.surfaceHigh,
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 '${trade.product} • ${trade.side}',
@@ -892,7 +873,7 @@ class _SquareOffModalState extends State<_SquareOffModal> {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.only(
         left: 20,
@@ -932,8 +913,11 @@ class _SquareOffModalState extends State<_SquareOffModal> {
                   Expanded(
                     child: ChoiceChip(
                       label: const Center(child: Text('Market Exit')),
+                      labelStyle: AppTypography.labelMd.copyWith(
+                        color: _orderType == 'MARKET' ? AppColors.onPrimary : AppColors.onSurfaceVariant,
+                      ),
                       selected: _orderType == 'MARKET',
-                      selectedColor: AppColors.primaryBrand.withOpacity(0.2),
+                      selectedColor: AppColors.primaryBrand,
                       onSelected: (val) {
                         if (val) setState(() => _orderType = 'MARKET');
                       },
@@ -943,8 +927,11 @@ class _SquareOffModalState extends State<_SquareOffModal> {
                   Expanded(
                     child: ChoiceChip(
                       label: const Center(child: Text('Limit Exit')),
+                      labelStyle: AppTypography.labelMd.copyWith(
+                        color: _orderType == 'LIMIT' ? AppColors.onPrimary : AppColors.onSurfaceVariant,
+                      ),
                       selected: _orderType == 'LIMIT',
-                      selectedColor: AppColors.primaryBrand.withOpacity(0.2),
+                      selectedColor: AppColors.primaryBrand,
                       onSelected: (val) {
                         if (val) setState(() => _orderType = 'LIMIT');
                       },
@@ -995,7 +982,7 @@ class _SquareOffModalState extends State<_SquareOffModal> {
                     labelText: 'Limit Exit Price (₹)',
                     filled: true,
                     fillColor: AppColors.surfaceLowest,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
@@ -1008,8 +995,7 @@ class _SquareOffModalState extends State<_SquareOffModal> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceLowest,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.borderSubtle),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1035,9 +1021,9 @@ class _SquareOffModalState extends State<_SquareOffModal> {
                 child: ElevatedButton(
                   key: const ValueKey('confirm_square_off_btn'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.tertiary,
+                    backgroundColor: AppColors.tertiaryContainer,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () {
                     HapticFeedback.mediumImpact();
