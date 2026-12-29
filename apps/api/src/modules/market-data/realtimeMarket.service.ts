@@ -26,6 +26,7 @@ import {
   YAHOO_SETTLE_SECONDS,
   roundChange,
   roundPrice,
+  withDeadline,
 } from './quoteProviders';
 
 interface CacheEntry<T> {
@@ -182,6 +183,7 @@ export class RealtimeMarketService {
   private static quoteCache = new Map<string, CacheEntry<MarketQuote> & { fetchedAt: number }>();
   private static candleCache = new Map<string, CacheEntry<HistoricalDataResult>>();
   private static inflightQuotes = new Map<string, Promise<MarketQuote | null>>();
+  private static inflightCandles = new Map<string, Promise<HistoricalDataResult | null>>();
   /** Symbols whose providers all failed recently, to avoid hammering upstream. */
   private static retryAfter = new Map<string, number>();
 
@@ -191,6 +193,9 @@ export class RealtimeMarketService {
   private static readonly TTL_FINNHUB = 10 * 1000; // free tier allows 60 calls a minute
   private static readonly TTL_NAV = 10 * 60 * 1000;
   private static readonly RETRY_DELAY = 15 * 1000;
+  private static readonly QUOTE_DEADLINE = 15 * 1000; // long enough for a dead first source plus the fallback
+  private static readonly CANDLE_SOURCE_DEADLINE = 12 * 1000;
+  private static readonly CANDLE_QUOTE_WAIT = 400;
   private static readonly TTL_CANDLES_INTRADAY = 15 * 1000; // 15 seconds
   private static readonly TTL_CANDLES_DAILY = 5 * 60 * 1000; // 5 minutes
 
@@ -348,9 +353,37 @@ export class RealtimeMarketService {
     const inflight = this.inflightQuotes.get(key);
     if (inflight) return inflight;
 
-    const request = this.refreshQuote(key).finally(() => this.inflightQuotes.delete(key));
+    const request = withDeadline(this.refreshQuote(key), this.QUOTE_DEADLINE, undefined)
+      .then((quote) => {
+        if (quote !== undefined) return quote;
+        this.retryAfter.set(key, Date.now() + this.RETRY_DELAY);
+        return this.lastKnownQuote(key);
+      })
+      .finally(() => this.inflightQuotes.delete(key));
     this.inflightQuotes.set(key, request);
     return request;
+  }
+
+  /**
+   * Quote for display: waits at most `waitMs` for a fresh price, then settles for the last real one
+   * while the refresh carries on. Undefined means no real price is known yet. Orders must use
+   * getLiveQuote instead.
+   */
+  public static async getDisplayQuote(symbol: string, waitMs: number): Promise<MarketQuote | null | undefined> {
+    const key = symbol.toUpperCase().trim();
+    const fresh = await withDeadline(this.getLiveQuote(key).catch(() => null), waitMs, undefined);
+    if (fresh !== undefined) return fresh;
+    const cached = this.quoteCache.get(key);
+    if (!cached) return undefined;
+    // Seconds-old prices keep their status so the badge does not flicker during a slow refresh
+    return Date.now() - cached.fetchedAt < 30 * 1000 ? this.peekQuote(key) : this.lastKnownQuote(key);
+  }
+
+  /** Last real price when there is one, otherwise simulated data. */
+  private static lastKnownQuote(key: string): MarketQuote | null {
+    const lastReal = this.quoteCache.get(key)?.data;
+    if (lastReal) return { ...lastReal, status: this.isClosed(lastReal) ? 'CLOSED' : 'DELAYED' };
+    return MarketDataService.getQuote(key);
   }
 
   /** Quotes for many symbols at once; upstream calls are batched. */
@@ -467,9 +500,7 @@ export class RealtimeMarketService {
       this.retryAfter.set(key, Date.now() + this.RETRY_DELAY);
     }
 
-    const lastReal = this.quoteCache.get(key)?.data;
-    if (lastReal) return { ...lastReal, status: this.isClosed(lastReal) ? 'CLOSED' : 'DELAYED' };
-    return MarketDataService.getQuote(key);
+    return this.lastKnownQuote(key);
   }
 
   /** Provider chain for an instrument, best source first. */
@@ -598,10 +629,28 @@ export class RealtimeMarketService {
     to?: number
   ): Promise<HistoricalDataResult | null> {
     const key = symbol.toUpperCase().trim();
-    const cacheKey = `${key}:${interval}:${range || 'custom'}:${limit || 0}:${from || 0}:${to || 0}`;
+    const cacheKey = `${key}:${interval}:${range || 'custom'}:${limit || 0}:${from || 0}:${to || 0}:${includeIndicators}`;
     const cached = this.candleCache.get(cacheKey);
     if (cached && Date.now() < cached.expiresAt) return cached.data;
 
+    const inflight = this.inflightCandles.get(cacheKey);
+    if (inflight) return inflight;
+    const request = this.loadCandles(key, cacheKey, interval, range, limit, includeIndicators, from, to)
+      .finally(() => this.inflightCandles.delete(cacheKey));
+    this.inflightCandles.set(cacheKey, request);
+    return request;
+  }
+
+  private static async loadCandles(
+    key: string,
+    cacheKey: string,
+    interval: CandleInterval,
+    range: HistoryRange | undefined,
+    limit: number | undefined,
+    includeIndicators: boolean,
+    from: number | undefined,
+    to: number | undefined
+  ): Promise<HistoricalDataResult | null> {
     await InstrumentMasterService.getInstrumentAsync(key).catch(() => undefined);
     const mapping = this.getMapping(key);
     const seconds = INTERVAL_SECONDS[interval] || 900;
@@ -639,7 +688,7 @@ export class RealtimeMarketService {
     }
 
     for (const source of sources) {
-      let candles = await source.load().catch(() => [] as Candle[]);
+      let candles = await withDeadline(source.load().catch(() => [] as Candle[]), this.CANDLE_SOURCE_DEADLINE, []);
       // A 1D view means the latest session, which may be days ago over a weekend or holiday
       if (range === '1D' && seconds < 86400 && mapping.category !== 'CRYPTO') {
         candles = this.lastSession(candles);
@@ -649,7 +698,8 @@ export class RealtimeMarketService {
       if (limit && !range) candles = candles.slice(-limit);
       if (candles.length === 0) continue;
 
-      const latestQuote = isCurrent ? await this.getLiveQuote(key) : null;
+      // The candles already end near the current price, so a slow quote must not hold the chart back
+      const latestQuote = (isCurrent && await this.getDisplayQuote(key, this.CANDLE_QUOTE_WAIT)) || null;
       this.syncLastCandle(candles, latestQuote, seconds);
       if (source.name !== 'AMFI') {
         this.persistCandlesAsync(key, interval, candles, mapping.exchange, source.name).catch(() => {});

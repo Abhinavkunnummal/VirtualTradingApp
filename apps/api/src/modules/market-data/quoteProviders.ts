@@ -18,6 +18,17 @@ export function roundChange(change: number, price: number): number {
   return Math.abs(price) >= 1 ? Number(change.toFixed(2)) : Number(change.toPrecision(6));
 }
 
+/**
+ * Settles with `fallback` when `promise` takes longer than `ms`. Lookups are shared between
+ * callers, so a single upstream call that never returns would otherwise block its symbol for good.
+ */
+export function withDeadline<T, F>(promise: Promise<T>, ms: number, fallback: F): Promise<T | F> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 /** Coalesces single-key lookups made close together into batched upstream requests. */
 export class Batcher<T> {
   private pending = new Map<string, { promise: Promise<T | null>; resolve: (v: T | null) => void }>();
@@ -98,7 +109,7 @@ export async function binanceGet(path: string, timeoutMs = 5000): Promise<any | 
 
 async function fetchBinanceTickers(symbols: string[]): Promise<Map<string, any>> {
   const query = encodeURIComponent(JSON.stringify(symbols));
-  const rows = await binanceGet(`/api/v3/ticker/24hr?symbols=${query}`);
+  const rows = await binanceGet(`/api/v3/ticker/24hr?symbols=${query}`, 3000);
   if (Array.isArray(rows)) return new Map(rows.map((r) => [r.symbol as string, r]));
   if (symbols.length === 1) return new Map();
   // One unknown symbol rejects the whole batch, so bisect to isolate it.
@@ -284,9 +295,16 @@ export async function getNavHistory(schemeCode: string): Promise<NavPoint[]> {
 
 // --- Finnhub -------------------------------------------------------------------------------
 
+const FINNHUB_CALLS_PER_MINUTE = 55; // the free tier rejects calls past 60
+let finnhubCalls: number[] = [];
+
 /** Real-time US quote; null when no key is configured or the quota is exhausted. */
 export async function getFinnhubQuote(symbol: string): Promise<any | null> {
   if (!config.finnhubApiKey) return null;
+  const now = Date.now();
+  finnhubCalls = finnhubCalls.filter((t) => now - t < 60 * 1000);
+  if (finnhubCalls.length >= FINNHUB_CALLS_PER_MINUTE) return null;
+  finnhubCalls.push(now);
   const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${config.finnhubApiKey}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(3500) });
   if (!res.ok) return null;

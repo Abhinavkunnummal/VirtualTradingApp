@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tradeverse_mobile/core/constants/api_constants.dart';
 import 'package:tradeverse_mobile/core/network/api_client.dart';
 import 'package:tradeverse_mobile/core/network/live_ticker_service.dart';
+import 'package:tradeverse_mobile/core/storage/local_cache.dart';
 import 'package:tradeverse_mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tradeverse_mobile/features/portfolio/domain/portfolio_models.dart';
 
@@ -32,7 +34,13 @@ final paperAccountProvider = FutureProvider<PaperAccountModel>((ref) async {
 final portfolioProvider = StateNotifierProvider<PortfolioNotifier, AsyncValue<PortfolioModel>>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   final authState = ref.watch(authProvider);
-  final notifier = PortfolioNotifier(apiClient: apiClient, isDemo: authState.isDemoMode);
+  final userId = authState.user?.id;
+  final notifier = PortfolioNotifier(
+    apiClient: apiClient,
+    isDemo: authState.isDemoMode,
+    cache: ref.watch(localCacheProvider),
+    cacheKey: userId == null || userId.isEmpty ? null : 'portfolio_$userId',
+  );
 
   // Revalue holdings on every live tick, and stream the symbols that are held.
   ref.listen<Map<String, LiveQuote>>(
@@ -62,14 +70,51 @@ final portfolioProvider = StateNotifierProvider<PortfolioNotifier, AsyncValue<Po
 class PortfolioNotifier extends StateNotifier<AsyncValue<PortfolioModel>> {
   final ApiClient apiClient;
   final bool isDemo;
+  final LocalCache? cache;
+  final String? cacheKey;
+  bool _showingCached = false;
+  Timer? _retryTimer;
 
-  PortfolioNotifier({required this.apiClient, required this.isDemo})
-      : super(const AsyncValue.loading()) {
+  PortfolioNotifier({
+    required this.apiClient,
+    required this.isDemo,
+    this.cache,
+    this.cacheKey,
+  }) : super(const AsyncValue.loading()) {
     fetchPortfolio();
+    if (!isDemo) _showCached();
+  }
+
+  /// Opens with the last known portfolio; live prices revalue it until the server answers.
+  Future<void> _showCached() async {
+    final key = cacheKey;
+    if (cache == null || key == null) return;
+    final entry = await cache!.read(key, maxAge: const Duration(days: 7));
+    if (entry == null || !mounted || state.hasValue) return;
+    try {
+      final model = PortfolioModel.fromJson(entry.value as Map<String, dynamic>);
+      final alreadyFailed = state.hasError;
+      _showingCached = true;
+      state = AsyncValue.data(model);
+      if (alreadyFailed) _retrySoon();
+    } catch (_) {
+      // Saved by an older version of the app
+    }
+  }
+
+  void _retrySoon() {
+    _retryTimer?.cancel();
+    _retryTimer = Timer(const Duration(seconds: 10), fetchPortfolio);
+  }
+
+  @override
+  void dispose() {
+    _retryTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> fetchPortfolio() async {
-    state = const AsyncValue.loading();
+    if (!state.hasValue) state = const AsyncValue.loading();
     if (isDemo) {
       state = AsyncValue.data(PortfolioModel.demo());
       return;
@@ -77,14 +122,24 @@ class PortfolioNotifier extends StateNotifier<AsyncValue<PortfolioModel>> {
 
     try {
       final response = await apiClient.get<Map<String, dynamic>>(ApiConstants.portfolio);
+      if (!mounted) return;
       if (response.statusCode == 200 && response.data?['success'] == true) {
-        final model = PortfolioModel.fromJson(response.data!['portfolio'] as Map<String, dynamic>);
+        final json = response.data!['portfolio'] as Map<String, dynamic>;
+        final model = PortfolioModel.fromJson(json);
+        _showingCached = false;
+        _retryTimer?.cancel();
         state = AsyncValue.data(model);
+        if (cacheKey != null) unawaited(cache?.write(cacheKey!, json));
       } else {
         state = AsyncValue.error('Unable to fetch portfolio data', StackTrace.current);
       }
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (!mounted) return;
+      if (_showingCached) {
+        _retrySoon(); // the server is probably still waking up
+      } else {
+        state = AsyncValue.error(e, st);
+      }
     }
   }
 

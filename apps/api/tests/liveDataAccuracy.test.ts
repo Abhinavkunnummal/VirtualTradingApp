@@ -6,7 +6,7 @@ import {
   toBinanceStream,
 } from '../src/modules/market-data/chartStream.service';
 import { isMarketClosed, clampToSession, isBeforeOpen, usEasternOffset } from '../src/modules/market-data/marketSession';
-import { Batcher, parseYahooMeta, roundPrice } from '../src/modules/market-data/quoteProviders';
+import { Batcher, parseYahooMeta, roundPrice, withDeadline } from '../src/modules/market-data/quoteProviders';
 import { RealtimeMarketService } from '../src/modules/market-data/realtimeMarket.service';
 import { SocketService } from '../src/services/socket.service';
 
@@ -108,6 +108,44 @@ describe('Live data accuracy', () => {
     const batcher = new Batcher<string>(run, 2, 1);
     expect(await Promise.all(['a', 'b', 'a', 'x'].map((k) => batcher.load(k)))).toEqual(['a!', 'b!', 'a!', null]);
     expect(run.mock.calls.map(([keys]) => keys)).toEqual([['a', 'b'], ['x']]);
+  });
+
+  it('recovers a symbol whose price request never returns', async () => {
+    jest.useFakeTimers();
+    const refresh = jest.spyOn(RealtimeMarketService as any, 'refreshQuote');
+    try {
+      refresh.mockImplementation(() => new Promise(() => undefined));
+      const stuck = RealtimeMarketService.getLiveQuote('STUCKCO');
+      expect(RealtimeMarketService.getLiveQuote('STUCKCO')).toBeInstanceOf(Promise);
+      expect(refresh).toHaveBeenCalledTimes(1); // shared while in flight
+
+      // A screen gives up early, and is told that no real price is known
+      const display = RealtimeMarketService.getDisplayQuote('STUCKCO', 400);
+      await jest.advanceTimersByTimeAsync(400);
+      expect(await display).toBeUndefined();
+
+      await jest.advanceTimersByTimeAsync(15 * 1000);
+      await stuck;
+      refresh.mockResolvedValue({ symbol: 'STUCKCO', price: 7 });
+      expect(await RealtimeMarketService.getLiveQuote('STUCKCO')).toMatchObject({ price: 7 });
+    } finally {
+      refresh.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows the last real price while a refresh is slow', async () => {
+    RealtimeMarketService.applyTick({
+      symbol: 'BTC/USDT', price: 50000, prevClose: 49000, timestamp: Date.now() / 1000,
+    } as any);
+    const live = jest.spyOn(RealtimeMarketService, 'getLiveQuote').mockReturnValue(new Promise(() => undefined));
+    try {
+      expect(await RealtimeMarketService.getDisplayQuote('BTC/USDT', 5)).toMatchObject({ price: 50000, status: 'LIVE' });
+    } finally {
+      live.mockRestore();
+    }
+    expect(await withDeadline(Promise.resolve(1), 50, 2)).toBe(1);
+    await expect(withDeadline(Promise.reject(new Error('x')), 50, 2)).rejects.toThrow('x');
   });
 
   it('never streams simulated prices to a chart and stops at stale trades', async () => {

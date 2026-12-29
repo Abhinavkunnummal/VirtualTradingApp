@@ -364,6 +364,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
 
     return RefreshIndicator(
       onRefresh: () async {
+        ref.invalidate(marketOverviewProvider);
         ref.invalidate(instrumentSearchResultsProvider);
       },
       child: ListView.separated(

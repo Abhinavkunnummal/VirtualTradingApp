@@ -56,6 +56,7 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
   String? _subscribedSymbol;
   String? _subscribedInterval;
   String? _lastSyncedQueryKey;
+  bool _awaitingFreshCandles = false;
 
   static const List<String> _supportedIntervals = ['1m', '5m', '15m', '1h', '1d'];
 
@@ -205,7 +206,7 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
 
     // Re-fetch latest candles after network reconnect, and let the refreshed
     // history reach the WebView even though the query itself is unchanged.
-    _lastSyncedQueryKey = null;
+    _awaitingFreshCandles = true;
     ref.invalidate(candlesProvider(CandleQuery(
       symbol: instrument.symbol,
       interval: interval,
@@ -609,9 +610,11 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
     final currentQueryKey = '${instrument.symbol}_${interval}_$range';
     candlesAsync.whenData((candlesList) {
       if (!candlesAsync.isLoading &&
-          _lastSyncedQueryKey != currentQueryKey &&
+          (_lastSyncedQueryKey != currentQueryKey ||
+              (_awaitingFreshCandles && candlesList is! CachedCandles)) &&
           candlesList.isNotEmpty) {
         _lastSyncedQueryKey = currentQueryKey;
+        _awaitingFreshCandles = candlesList is CachedCandles;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _syncCandlesToWebView();
           _syncPositionLinesToWebView();

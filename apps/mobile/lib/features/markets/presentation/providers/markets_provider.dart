@@ -3,6 +3,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tradeverse_mobile/core/constants/api_constants.dart';
+import 'package:tradeverse_mobile/core/network/api_client.dart';
+import 'package:tradeverse_mobile/core/storage/local_cache.dart';
 import 'package:tradeverse_mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tradeverse_mobile/features/markets/domain/market_models.dart';
 
@@ -14,37 +16,76 @@ void _retrySoon(Ref ref) {
   ref.onDispose(timer.cancel);
 }
 
+const _overviewCacheKey = 'market_overview';
+
+List<InstrumentModel> _parseInstruments(List<dynamic> list) =>
+    list.map((q) => InstrumentModel.fromJson(q as Map<String, dynamic>)).toList();
+
+/// Loads and caches the instrument list; null when the server has none to offer.
+Future<List<InstrumentModel>?> _fetchOverview(Ref ref, ApiClient apiClient, LocalCache cache) async {
+  try {
+    final response = await apiClient.get<Map<String, dynamic>>('/market/instruments/search?limit=300');
+    if (response.statusCode == 200 && response.data?['success'] == true) {
+      final list = response.data!['instruments'] as List<dynamic>? ?? [];
+      if (list.isNotEmpty) {
+        final instruments = _parseInstruments(list);
+        unawaited(cache.write(_overviewCacheKey, list));
+        ref.read(isOfflineFallbackActiveProvider.notifier).state = false;
+        return instruments;
+      }
+    }
+  } catch (_) {
+    // Try quotes endpoint fallback
+  }
+
+  try {
+    final response = await apiClient.get<Map<String, dynamic>>('/market-data/quotes');
+    if (response.statusCode == 200 && response.data?['success'] == true) {
+      final list = response.data!['quotes'] as List<dynamic>? ?? [];
+      if (list.isNotEmpty) {
+        final instruments = _parseInstruments(list);
+        unawaited(cache.write(_overviewCacheKey, list));
+        ref.read(isOfflineFallbackActiveProvider.notifier).state = false;
+        return instruments;
+      }
+    }
+  } catch (_) {
+    // Fallback to baseline demo instruments if backend unreachable
+    ref.read(isOfflineFallbackActiveProvider.notifier).state = true;
+  }
+  return null;
+}
+
 final marketOverviewProvider = FutureProvider<List<InstrumentModel>>((ref) async {
   final bool isTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   if (!isTest) {
     final apiClient = ref.watch(apiClientProvider);
-    try {
-      final response = await apiClient.get<Map<String, dynamic>>('/market/instruments/search?limit=300');
-      if (response.statusCode == 200 && response.data?['success'] == true) {
-        final list = response.data!['instruments'] as List<dynamic>? ?? [];
-        if (list.isNotEmpty) {
-          ref.read(isOfflineFallbackActiveProvider.notifier).state = false;
-          return list.map((q) => InstrumentModel.fromJson(q as Map<String, dynamic>)).toList();
-        }
+    final cache = ref.watch(localCacheProvider);
+    var disposed = false;
+    Timer? retryTimer;
+    ref.onDispose(() {
+      disposed = true;
+      retryTimer?.cancel();
+    });
+
+    final cached = await cache.read(_overviewCacheKey, maxAge: const Duration(days: 3));
+    if (cached != null && !disposed) {
+      final instruments = _parseInstruments(cached.value as List<dynamic>);
+      if (cached.age > const Duration(minutes: 1)) {
+        // Open with the saved list and swap in the new one, which is then the cached entry
+        unawaited(_fetchOverview(ref, apiClient, cache).then((fresh) {
+          if (disposed) return;
+          // Without a new cache entry (server still waking up) try again shortly
+          final delay = fresh == null ? const Duration(seconds: 10) : Duration.zero;
+          retryTimer = Timer(delay, ref.invalidateSelf);
+        }, onError: (_) {}));
       }
-    } catch (_) {
-      // Try quotes endpoint fallback
+      return instruments;
     }
 
-    try {
-      final response = await apiClient.get<Map<String, dynamic>>('/market-data/quotes');
-      if (response.statusCode == 200 && response.data?['success'] == true) {
-        final list = response.data!['quotes'] as List<dynamic>? ?? [];
-        if (list.isNotEmpty) {
-          ref.read(isOfflineFallbackActiveProvider.notifier).state = false;
-          return list.map((q) => InstrumentModel.fromJson(q as Map<String, dynamic>)).toList();
-        }
-      }
-    } catch (_) {
-      // Fallback to baseline demo instruments if backend unreachable
-      ref.read(isOfflineFallbackActiveProvider.notifier).state = true;
-    }
+    final fresh = await _fetchOverview(ref, apiClient, cache);
+    if (fresh != null) return fresh;
     _retrySoon(ref);
   }
 
@@ -560,10 +601,9 @@ final watchlistsProvider = FutureProvider<List<WatchlistModel>>((ref) async {
 final searchQueryProvider = StateProvider<String>((ref) => '');
 final searchFilterProvider = StateProvider<String>((ref) => 'All');
 
-final instrumentSearchResultsProvider = FutureProvider<List<InstrumentModel>>((ref) async {
+final instrumentSearchResultsProvider = FutureProvider<List<InstrumentModel>>((ref) {
   final query = ref.watch(searchQueryProvider).trim();
   final filter = ref.watch(searchFilterProvider);
-  final isTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   String exchangeParam = 'ALL';
   String categoryParam = 'ALL';
@@ -587,6 +627,24 @@ final instrumentSearchResultsProvider = FutureProvider<List<InstrumentModel>>((r
   } else if (filter == 'IPOs') {
     categoryParam = 'IPO';
   }
+
+  if (query.isEmpty && exchangeParam == 'ALL' && categoryParam == 'ALL') {
+    // Same request as the overview. Returning a loaded list directly avoids a loading flash
+    // when the saved list is replaced by the new one.
+    final loaded = ref.watch(marketOverviewProvider).valueOrNull;
+    if (loaded != null) return loaded;
+    return ref.watch(marketOverviewProvider.future);
+  }
+  return _searchInstruments(ref, query, exchangeParam, categoryParam);
+});
+
+Future<List<InstrumentModel>> _searchInstruments(
+  Ref ref,
+  String query,
+  String exchangeParam,
+  String categoryParam,
+) async {
+  final isTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   if (!isTest) {
     final apiClient = ref.watch(apiClientProvider);
@@ -626,4 +684,4 @@ final instrumentSearchResultsProvider = FutureProvider<List<InstrumentModel>>((r
 
     return sym.contains(q) || name.contains(q) || sym.contains(nq) || name.contains(nq);
   }).toList();
-});
+}
