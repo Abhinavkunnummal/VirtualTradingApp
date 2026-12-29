@@ -5,7 +5,7 @@ import {
   normalizeInterval,
   toBinanceStream,
 } from '../src/modules/market-data/chartStream.service';
-import { clampToSession, isBeforeOpen, usEasternOffset } from '../src/modules/market-data/marketSession';
+import { isMarketClosed, clampToSession, isBeforeOpen, usEasternOffset } from '../src/modules/market-data/marketSession';
 import { Batcher, parseYahooMeta, roundPrice } from '../src/modules/market-data/quoteProviders';
 import { RealtimeMarketService } from '../src/modules/market-data/realtimeMarket.service';
 import { SocketService } from '../src/services/socket.service';
@@ -77,6 +77,30 @@ describe('Live data accuracy', () => {
     expect(closedAt('2026-12-24T10:10:00Z')).toBe(false); // Yahoo has not caught up yet
     expect(closedAt('2026-12-26T06:00:00Z')).toBe(true);
     expect(parseYahooMeta({ regularMarketPrice: 1 })?.marketClosed).toBe(false);
+  });
+
+  it('knows when each exchange is closed', () => {
+    const closed = (exchange: string, now: string, trade: string, latest = trade) =>
+      isMarketClosed(exchange, utc(trade), utc(latest), utc(now));
+
+    // India: Tuesday session, after the bell, weekend
+    expect(closed('NSE', '2026-12-29T06:00:00Z', '2026-12-29T05:59:58Z')).toBe(false);
+    expect(closed('NSE', '2026-12-29T12:03:00Z', '2026-12-29T10:38:12Z')).toBe(true);
+    expect(closed('BSE', '2026-12-26T06:00:00Z', '2026-12-24T10:00:00Z')).toBe(true);
+    // A quiet share on a trading day, then a holiday on which nothing traded
+    expect(closed('NSE', '2026-12-29T06:00:00Z', '2026-12-28T09:00:00Z', '2026-12-29T05:59:00Z')).toBe(false);
+    expect(closed('NSE', '2026-12-25T06:00:00Z', '2026-12-24T10:00:00Z')).toBe(true);
+    // MCX closes at 23:55 IST in the US winter and 23:30 in summer
+    expect(closed('MCX', '2026-12-29T18:20:00Z', '2026-12-29T18:19:00Z')).toBe(false);
+    expect(closed('MCX', '2026-12-29T18:26:00Z', '2026-12-29T18:24:00Z')).toBe(true);
+    expect(closed('MCX', '2026-07-01T18:05:00Z', '2026-07-01T17:59:00Z')).toBe(true);
+    // US: regular hours, last close seen before the open, and real extended-hours trades
+    expect(closed('US', '2026-12-29T15:00:00Z', '2026-12-29T14:59:00Z')).toBe(false);
+    expect(closed('US', '2026-12-29T12:03:00Z', '2026-12-28T21:00:00Z')).toBe(true);
+    expect(closed('US', '2026-12-29T12:03:00Z', '2026-12-29T12:02:00Z')).toBe(false);
+    expect(closed('US', '2026-12-29T21:05:00Z', '2026-12-29T21:00:01Z')).toBe(true);
+    // Crypto never closes
+    expect(closed('CRYPTO', '2026-12-26T06:00:00Z', '2026-12-20T00:00:00Z')).toBe(false);
   });
 
   it('batches lookups and resolves unknown keys to null', async () => {

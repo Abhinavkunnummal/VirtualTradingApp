@@ -134,7 +134,7 @@ export interface YahooQuote {
 }
 
 /** Yahoo runs up to 15 minutes behind, so the final price appears some time after the bell. */
-const YAHOO_SETTLE_SECONDS = 20 * 60;
+export const YAHOO_SETTLE_SECONDS = 20 * 60;
 
 /** Reads the exchange's own trading period, which also covers holidays. */
 function isYahooMarketClosed(meta: any, now: number): boolean {

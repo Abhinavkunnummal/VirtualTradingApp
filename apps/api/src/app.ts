@@ -71,6 +71,7 @@ export function createApp(): express.Application {
     res.status(200).json({
       status: 'healthy',
       version: '1.0.0',
+      commit: process.env.RENDER_GIT_COMMIT || null, // set by Render, identifies the running deploy
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
       environment: config.nodeEnv,

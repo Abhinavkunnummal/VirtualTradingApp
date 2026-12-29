@@ -14,7 +14,7 @@ import { TechnicalIndicatorService } from './indicators';
 import { HistoricalCandle } from '../../models/HistoricalCandle';
 import { InstrumentMasterService } from './instrumentMaster.service';
 import { AngelOneService } from './angelOne.service';
-import { clampToSession } from './marketSession';
+import { clampToSession, isMarketClosed } from './marketSession';
 import {
   binanceGet,
   getBinanceTicker,
@@ -23,6 +23,7 @@ import {
   getNavHistory,
   getYahooChart,
   getYahooQuote,
+  YAHOO_SETTLE_SECONDS,
   roundChange,
   roundPrice,
 } from './quoteProviders';
@@ -176,6 +177,8 @@ const INTERVAL_SECONDS: Record<string, number> = {
 const CRYPTO_PAIR = /^[A-Z0-9]+[-_]?(USDT|BUSD)$|^(BTC|ETH|SOL|DOGE|BNB|XRP)[-_]?USD$/;
 
 export class RealtimeMarketService {
+  /** Newest trade (unix seconds) seen on each exchange, which tells a holiday from a trading day. */
+  private static lastExchangeTrade = new Map<string, number>();
   private static quoteCache = new Map<string, CacheEntry<MarketQuote> & { fetchedAt: number }>();
   private static candleCache = new Map<string, CacheEntry<HistoricalDataResult>>();
   private static inflightQuotes = new Map<string, Promise<MarketQuote | null>>();
@@ -333,7 +336,7 @@ export class RealtimeMarketService {
   /**
    * Latest quote from the best available source: Binance (crypto), Angel One (India),
    * Finnhub (US), AMFI (funds), then Yahoo Finance. If every source fails, the last real
-   * price is returned as DELAYED; simulated data is used only when no real price was ever seen.
+   * price is returned as DELAYED (CLOSED out of hours); simulated data is used only when no real price was ever seen.
    */
   public static async getLiveQuote(symbol: string, maxAgeMs = 0): Promise<MarketQuote | null> {
     const key = symbol.toUpperCase().trim();
@@ -369,7 +372,18 @@ export class RealtimeMarketService {
 
   /** Most recent real quote already in memory, without touching the network. */
   public static peekQuote(symbol: string): MarketQuote | undefined {
-    return this.quoteCache.get(symbol.toUpperCase().trim())?.data;
+    const quote = this.quoteCache.get(symbol.toUpperCase().trim())?.data;
+    // The market may have closed since this was cached
+    return quote?.status === 'LIVE' && this.isClosed(quote) ? { ...quote, status: 'CLOSED' } : quote;
+  }
+
+  private static isClosed(quote: Pick<MarketQuote, 'exchange' | 'timestamp'>, secondsAgo = 0): boolean {
+    return isMarketClosed(
+      quote.exchange,
+      Date.parse(quote.timestamp) / 1000,
+      this.lastExchangeTrade.get(quote.exchange) || 0,
+      Date.now() / 1000 - secondsAgo
+    );
   }
 
   /** Applies a streamed trade to the cached quote so every consumer sees the same price. */
@@ -413,6 +427,10 @@ export class RealtimeMarketService {
     }
   ): MarketQuote {
     const price = roundPrice(q.price);
+    const lastTrade = this.lastExchangeTrade.get(mapping.exchange) || 0;
+    this.lastExchangeTrade.set(mapping.exchange, Math.max(lastTrade, q.timestamp));
+    const timestamp = new Date(q.timestamp * 1000).toISOString();
+    const closed = q.status === 'LIVE' && this.isClosed({ exchange: mapping.exchange, timestamp });
     return {
       symbol: key,
       name: q.name || mapping.name,
@@ -429,8 +447,8 @@ export class RealtimeMarketService {
       bid: roundPrice(q.bid || price * 0.9998),
       ask: roundPrice(q.ask || price * 1.0002),
       currency: q.currency,
-      status: q.status,
-      timestamp: new Date(q.timestamp * 1000).toISOString(),
+      status: closed ? 'CLOSED' : q.status,
+      timestamp,
     };
   }
 
@@ -450,7 +468,7 @@ export class RealtimeMarketService {
     }
 
     const lastReal = this.quoteCache.get(key)?.data;
-    if (lastReal) return { ...lastReal, status: 'DELAYED' };
+    if (lastReal) return { ...lastReal, status: this.isClosed(lastReal) ? 'CLOSED' : 'DELAYED' };
     return MarketDataService.getQuote(key);
   }
 
@@ -532,6 +550,11 @@ export class RealtimeMarketService {
       // MCX contracts are priced off USD benchmarks and must be converted to INR units
       const factor = mapping.exchange === 'MCX' ? await getMcxFactor(mapping.yf) : 1;
       if (!factor) return null;
+      // Yahoo counts pre-market as open although its price is still the last close. MCX is left to
+      // Yahoo because the benchmark behind it keeps its own hours.
+      const last = { exchange: mapping.exchange, timestamp: new Date(q.timestamp * 1000).toISOString() };
+      const closed = q.marketClosed
+        || (mapping.exchange !== 'MCX' && this.isClosed(last) && this.isClosed(last, YAHOO_SETTLE_SECONDS));
       return {
         ttl: this.TTL_YAHOO,
         quote: this.buildQuote(key, mapping, {
@@ -539,7 +562,7 @@ export class RealtimeMarketService {
           price: q.price * factor, change: q.change * factor,
           open: q.open * factor, high: q.high * factor, low: q.low * factor,
           currency: mapping.exchange === 'MCX' ? 'INR' : q.currency,
-          status: q.marketClosed ? 'CLOSED' : 'DELAYED',
+          status: closed ? 'CLOSED' : 'DELAYED',
         }),
       };
     });
