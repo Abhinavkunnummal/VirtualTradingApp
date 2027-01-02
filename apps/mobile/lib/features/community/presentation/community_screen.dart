@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tradeverse_mobile/core/theme/app_colors.dart';
@@ -48,22 +49,13 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
               bottom: MediaQuery.of(context).viewInsets.bottom + 16,
               left: 16,
               right: 16,
-              top: 16,
+              top: 10,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Share Paper Setup or Idea', style: AppTypography.headlineSm),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(ctx).pop(),
-                  ),
-                ],
-              ),
+              SheetHeader(title: 'Share Paper Setup or Idea', onClose: () => Navigator.of(ctx).pop()),
               const SizedBox(height: 8),
               TextField(
                 controller: _messageController,
@@ -73,7 +65,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text('Sentiment:', style: AppTypography.labelSm),
                   const SizedBox(width: 8),
@@ -142,23 +135,29 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
   @override
   Widget build(BuildContext context) {
     final selectedRoom = ref.watch(selectedRoomIdProvider);
+    // The shell reports its translucent tab bar as padding, which a floating button does not avoid by itself.
+    final tabBarHeight =
+        math.max(0.0, MediaQuery.paddingOf(context).bottom - MediaQuery.viewPaddingOf(context).bottom);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Community & Social Feed', style: AppTypography.headlineSm),
-        bottom: PillTabBar(
+        toolbarHeight: LargeTitle.toolbarHeight,
+        centerTitle: false,
+        title: const LargeTitle('Community'),
+        bottom: SegmentedTabBar(
           controller: _tabController,
           labels: const ['Trading Floor Rooms', 'AI Assistant & News'],
         ),
       ),
       floatingActionButton: _tabController.index == 0
-          ? FloatingActionButton.extended(
-              backgroundColor: AppColors.primaryBrand,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.edit, size: 18),
-              label: Text('Share Setup', style: AppTypography.labelMd.copyWith(color: Colors.white)),
-              onPressed: () => _showComposeSheet(context, selectedRoom),
+          ? Padding(
+              padding: EdgeInsets.only(bottom: tabBarHeight),
+              child: FloatingActionButton.extended(
+                icon: const Icon(Icons.edit, size: 18),
+                label: Text('Share Setup', style: AppTypography.labelMd.copyWith(color: Colors.white)),
+                onPressed: () => _showComposeSheet(context, selectedRoom),
+              ),
             )
           : null,
       body: TabBarView(
@@ -226,7 +225,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
               return RefreshIndicator(
                 onRefresh: () async => ref.refresh(roomMessagesProvider(selectedRoom)),
                 child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  // Extra room so the last message clears the compose button
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.paddingOf(context).bottom + 88),
                   itemCount: messages.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
@@ -249,7 +249,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(GroupedCard.radius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,7 +265,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
                     Flexible(
                       child: Text(
                         msg.authorName,
-                        style: AppTypography.headlineSm.copyWith(fontSize: 13),
+                        style: AppTypography.headlineSm.copyWith(fontSize: 15),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -296,7 +296,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
             ],
           ),
           const SizedBox(height: 8),
-          Text(msg.content, style: AppTypography.bodyMd),
+          Text(msg.content, style: AppTypography.bodyLg),
           if (msg.tradeTag != null) ...[
             const SizedBox(height: 8),
             Container(
@@ -339,7 +339,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
 
     return ListView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.paddingOf(context).bottom + 16),
       children: [
         // AI Suggested Concept Prompts
         Text('Ask TradeVerse AI Assistant', style: AppTypography.headlineSm),
@@ -370,8 +370,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
           data: (exp) => Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.surfaceHigh,
-              borderRadius: BorderRadius.circular(18),
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(GroupedCard.radius),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,7 +443,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> with SingleTi
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppColors.surfaceContainer,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(GroupedCard.radius),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

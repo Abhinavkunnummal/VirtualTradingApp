@@ -100,6 +100,7 @@ describe('Angel One SmartAPI Provider & Real-Time Data Suite', () => {
       frame.writeBigInt64LE(122300n, 107);
       frame.writeBigInt64LE(123500n, 115);
 
+      const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-24T09:59:00Z'));
       const ticks: any[] = [];
       const listener = (t: any) => ticks.push(t);
       AngelOneService.addTickListener(listener);
@@ -112,9 +113,12 @@ describe('Angel One SmartAPI Provider & Real-Time Data Suite', () => {
         token: '2885', symbol: 'RELIANCE', exchange: 'NSE', price: 1228.8, volume: 9095754,
         timestamp: 1798106400, open: 1230, high: 1235.6, low: 1223, prevClose: 1235,
       }]);
-      expect(RealtimeMarketService.peekQuote('RELIANCE')).toMatchObject({
-        price: 1228.8, change: -6.2, status: 'LIVE',
-      });
+      const quote = { price: 1228.8, change: -6.2 };
+      now.mockReturnValue(Date.parse('2026-12-24T09:59:00Z'));
+      expect(RealtimeMarketService.peekQuote('RELIANCE')).toMatchObject({ ...quote, status: 'LIVE' });
+      now.mockReturnValue(Date.parse('2026-12-24T10:00:00Z')); // 15:30 IST
+      expect(RealtimeMarketService.peekQuote('RELIANCE')).toMatchObject({ ...quote, status: 'CLOSED' });
+      now.mockRestore();
     });
   });
 

@@ -99,8 +99,8 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Verify Portfolio & Analytics title
-      expect(find.text('Portfolio & Analytics'), findsOneWidget);
+      // Verify Portfolio title
+      expect(find.text('Portfolio'), findsOneWidget);
       expect(find.text('Add Virtual Funds'), findsOneWidget);
 
       // Tap Add Virtual Funds

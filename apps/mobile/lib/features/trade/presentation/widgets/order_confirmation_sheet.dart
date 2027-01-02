@@ -86,15 +86,12 @@ class OrderConfirmationSheet extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(color: AppColors.borderSubtle, width: 1.5),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 16,
+        top: 10,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SafeArea(
@@ -106,11 +103,11 @@ class OrderConfirmationSheet extends StatelessWidget {
               // Pull Bar
               Center(
                 child: Container(
-                  width: 40,
-                  height: 4,
+                  width: 36,
+                  height: 5,
                   decoration: BoxDecoration(
-                    color: AppColors.outline.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(2),
+                    color: AppColors.segmentThumb,
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
               ),
@@ -125,12 +122,6 @@ class OrderConfirmationSheet extends StatelessWidget {
                       ? (isProfit ? AppColors.secondary.withOpacity(0.15) : AppColors.tertiary.withOpacity(0.15))
                       : (isBuy ? AppColors.secondary.withOpacity(0.15) : AppColors.tertiary.withOpacity(0.15)),
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isExit
-                        ? (isProfit ? AppColors.secondary : AppColors.tertiary)
-                        : (isBuy ? AppColors.secondary : AppColors.tertiary),
-                    width: 1.5,
-                  ),
                 ),
                 child: Icon(
                   isExit ? (isProfit ? Icons.trending_up : Icons.trending_down) : (isPending ? Icons.hourglass_top : Icons.check_circle_outline),
@@ -147,8 +138,8 @@ class OrderConfirmationSheet extends StatelessWidget {
                     ? (isProfit ? 'Position Squared Off (Profit Booked! 🎉)' : 'Position Squared Off')
                     : (isPending ? 'Pending Order Placed' : 'Order Executed Successfully'),
                 style: AppTypography.headlineSm.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
                   color: isExit
                       ? (isProfit ? AppColors.secondary : AppColors.tertiary)
                       : AppColors.onSurface,
@@ -173,9 +164,6 @@ class OrderConfirmationSheet extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: (isProfit ? AppColors.secondary : AppColors.tertiary).withOpacity(0.12),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: (isProfit ? AppColors.secondary : AppColors.tertiary).withOpacity(0.4),
-                    ),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -228,7 +216,7 @@ class OrderConfirmationSheet extends StatelessWidget {
               // Order Details Table
               Container(
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLowest,
+                  color: AppColors.surfaceHigh,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 padding: const EdgeInsets.all(14),
@@ -262,8 +250,7 @@ class OrderConfirmationSheet extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.onSurface,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        backgroundColor: AppColors.surfaceHigh,
                         padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
                       ),
                       onPressed: () {
@@ -282,7 +269,6 @@ class OrderConfirmationSheet extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryBrand,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
                       ),
                       onPressed: () => Navigator.of(context).pop(),
@@ -308,16 +294,21 @@ class OrderConfirmationSheet extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: AppTypography.labelSm.copyWith(color: AppColors.outline),
+            style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
             overflow: TextOverflow.ellipsis,
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          value,
-          style: AppTypography.labelSm.copyWith(
-            fontWeight: FontWeight.w600,
-            color: color ?? AppColors.onSurface,
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: AppTypography.bodyMd.copyWith(
+                fontWeight: FontWeight.w600,
+                color: color ?? AppColors.onSurface,
+              ),
+            ),
           ),
         ),
       ],

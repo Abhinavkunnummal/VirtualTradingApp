@@ -6,10 +6,13 @@ describe('Health and API Base Endpoints', () => {
   const app = createApp();
 
   it('GET /health should return 200 with healthy status, database and provider telemetry', async () => {
+    process.env.RENDER_GIT_COMMIT = 'abc123';
     const res = await request(app).get('/health');
+    delete process.env.RENDER_GIT_COMMIT;
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('healthy');
     expect(res.body.version).toBe('1.0.0');
+    expect(res.body.commit).toBe('abc123');
     expect(res.body.database).toBeDefined();
     expect(res.body.database.status).toBeDefined();
     expect(res.body.providers).toBeDefined();

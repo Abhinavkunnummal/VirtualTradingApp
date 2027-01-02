@@ -337,11 +337,14 @@ export const CURATED_INSTRUMENTS: NormalizedInstrument[] = [
   { instrumentId: 'AMFI:102414', symbol: 'SBI_CONTRA', displayName: 'SBI Contra Fund - Regular Plan - Growth', assetClass: 'MUTUAL_FUND', exchange: 'AMFI', quoteCurrency: 'INR', tickSize: 0.01, lotSize: 1, basePrice: 382.15, isin: 'INF200K01460', segment: 'MF', tradingStatus: 'ACTIVE', popularity: 790, nav: 382.15, fundHouse: 'SBI Mutual Fund', schemeCode: '102414' },
 ];
 
+const BROWSE_CACHE_MS = 10 * 60 * 1000;
+
 export class InstrumentMasterService {
   private static isInitialized = false;
   private static lastSyncTimestamp: Date | null = null;
   private static syncIntervalTimer: NodeJS.Timeout | null = null;
   private static isSyncing = false;
+  private static browseCache = new Map<string, { result: SearchResult; expiresAt: number }>();
 
   // In-memory lookup map for instant exact resolution (pre-seeded with curated baseline)
   private static memoryCatalog = new Map<string, NormalizedInstrument>(
@@ -491,6 +494,7 @@ export class InstrumentMasterService {
       const chunk = bulkOps.slice(i, i + BATCH_SIZE);
       await Instrument.bulkWrite(chunk, { ordered: false });
     }
+    this.browseCache.clear();
   }
 
   /**
@@ -884,6 +888,11 @@ export class InstrumentMasterService {
     // Normalize category / type filter
     const normalizedCategory = this.normalizeCategoryFilter(categoryFilter);
 
+    // Browsing without a query is what every app launch asks for, and rarely changes
+    const browseKey = rawQ ? null : `${exchangeFilter}:${normalizedCategory}:${page}:${limit}`;
+    const browsed = browseKey ? this.browseCache.get(browseKey) : undefined;
+    if (browsed && Date.now() < browsed.expiresAt) return browsed.result;
+
     // Try MongoDB query if connected
     if (mongoose.connection.readyState === 1) {
       try {
@@ -957,7 +966,7 @@ export class InstrumentMasterService {
           const startIndex = (page - 1) * limit;
           const paged = scored.slice(startIndex, startIndex + limit).map((s) => this.formatResultItem(s.doc));
 
-          return {
+          const result: SearchResult = {
             success: true,
             total,
             page,
@@ -965,6 +974,11 @@ export class InstrumentMasterService {
             totalPages: Math.ceil(total / limit) || 1,
             instruments: paged,
           };
+          if (browseKey) {
+            if (this.browseCache.size >= 20) this.browseCache.clear();
+            this.browseCache.set(browseKey, { result, expiresAt: Date.now() + BROWSE_CACHE_MS });
+          }
+          return result;
         }
       } catch {
         // Fallback to memoryCatalog

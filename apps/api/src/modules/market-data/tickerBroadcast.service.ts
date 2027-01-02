@@ -4,6 +4,7 @@ import { SocketService } from '../../services/socket.service';
 import { PaperTradingEngine } from '../orders/paperEngine.service';
 import { AngelOneService } from './angelOne.service';
 import { MarketQuote } from './marketData.service';
+import { withDeadline } from './quoteProviders';
 import { RealtimeMarketService } from './realtimeMarket.service';
 
 const TICKER_ROOM = 'ticker:';
@@ -21,6 +22,7 @@ export class TickerBroadcastService {
   private static streamed = new Set<string>();
   private static orderSymbols: string[] = [];
   private static ordersCheckedAt = 0;
+  private static busy = new Set<string>();
 
   public static start(): void {
     if (this.running) return;
@@ -34,10 +36,11 @@ export class TickerBroadcastService {
     this.timer = null;
   }
 
-  /** Runs one cycle at a time, so a slow provider delays updates instead of piling up requests. */
+  /** A slow symbol is skipped until its request settles, so it neither piles up nor delays the rest. */
   private static async loop(): Promise<void> {
     const startedAt = Date.now();
-    await this.runCycle().catch((err) => console.warn('[Ticker] Cycle failed:', err?.message || err));
+    const cycle = this.runCycle().catch((err) => console.warn('[Ticker] Cycle failed:', err?.message || err));
+    await withDeadline(cycle, CYCLE_MS, undefined);
     if (!this.running) return;
     this.timer = setTimeout(() => this.loop(), Math.max(100, CYCLE_MS - (Date.now() - startedAt)));
   }
@@ -62,12 +65,17 @@ export class TickerBroadcastService {
     const symbols = Array.from(new Set([...watched, ...this.orderSymbols]));
     this.syncStreams(symbols);
 
-    await Promise.all(symbols.map(async (symbol) => {
-      const quote = await RealtimeMarketService.getLiveQuote(symbol).catch(() => null);
-      if (!quote) return;
-      this.publish(symbol, quote);
-      if (this.orderSymbols.includes(symbol) && quote.status !== 'SIMULATED') {
-        await PaperTradingEngine.evaluateOpenOrders(symbol, quote).catch(() => undefined);
+    await Promise.all(symbols.filter((symbol) => !this.busy.has(symbol)).map(async (symbol) => {
+      this.busy.add(symbol);
+      try {
+        const quote = await RealtimeMarketService.getLiveQuote(symbol).catch(() => null);
+        if (!quote) return;
+        this.publish(symbol, quote);
+        if (this.orderSymbols.includes(symbol) && quote.status !== 'SIMULATED') {
+          await PaperTradingEngine.evaluateOpenOrders(symbol, quote).catch(() => undefined);
+        }
+      } finally {
+        this.busy.delete(symbol);
       }
     }));
 

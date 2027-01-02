@@ -14,7 +14,7 @@ import { TechnicalIndicatorService } from './indicators';
 import { HistoricalCandle } from '../../models/HistoricalCandle';
 import { InstrumentMasterService } from './instrumentMaster.service';
 import { AngelOneService } from './angelOne.service';
-import { clampToSession } from './marketSession';
+import { clampToSession, isMarketClosed } from './marketSession';
 import {
   binanceGet,
   getBinanceTicker,
@@ -23,8 +23,10 @@ import {
   getNavHistory,
   getYahooChart,
   getYahooQuote,
+  YAHOO_SETTLE_SECONDS,
   roundChange,
   roundPrice,
+  withDeadline,
 } from './quoteProviders';
 
 interface CacheEntry<T> {
@@ -176,9 +178,12 @@ const INTERVAL_SECONDS: Record<string, number> = {
 const CRYPTO_PAIR = /^[A-Z0-9]+[-_]?(USDT|BUSD)$|^(BTC|ETH|SOL|DOGE|BNB|XRP)[-_]?USD$/;
 
 export class RealtimeMarketService {
+  /** Newest trade (unix seconds) seen on each exchange, which tells a holiday from a trading day. */
+  private static lastExchangeTrade = new Map<string, number>();
   private static quoteCache = new Map<string, CacheEntry<MarketQuote> & { fetchedAt: number }>();
   private static candleCache = new Map<string, CacheEntry<HistoricalDataResult>>();
   private static inflightQuotes = new Map<string, Promise<MarketQuote | null>>();
+  private static inflightCandles = new Map<string, Promise<HistoricalDataResult | null>>();
   /** Symbols whose providers all failed recently, to avoid hammering upstream. */
   private static retryAfter = new Map<string, number>();
 
@@ -188,6 +193,9 @@ export class RealtimeMarketService {
   private static readonly TTL_FINNHUB = 10 * 1000; // free tier allows 60 calls a minute
   private static readonly TTL_NAV = 10 * 60 * 1000;
   private static readonly RETRY_DELAY = 15 * 1000;
+  private static readonly QUOTE_DEADLINE = 15 * 1000; // long enough for a dead first source plus the fallback
+  private static readonly CANDLE_SOURCE_DEADLINE = 12 * 1000;
+  private static readonly CANDLE_QUOTE_WAIT = 400;
   private static readonly TTL_CANDLES_INTRADAY = 15 * 1000; // 15 seconds
   private static readonly TTL_CANDLES_DAILY = 5 * 60 * 1000; // 5 minutes
 
@@ -333,7 +341,7 @@ export class RealtimeMarketService {
   /**
    * Latest quote from the best available source: Binance (crypto), Angel One (India),
    * Finnhub (US), AMFI (funds), then Yahoo Finance. If every source fails, the last real
-   * price is returned as DELAYED; simulated data is used only when no real price was ever seen.
+   * price is returned as DELAYED (CLOSED out of hours); simulated data is used only when no real price was ever seen.
    */
   public static async getLiveQuote(symbol: string, maxAgeMs = 0): Promise<MarketQuote | null> {
     const key = symbol.toUpperCase().trim();
@@ -345,9 +353,37 @@ export class RealtimeMarketService {
     const inflight = this.inflightQuotes.get(key);
     if (inflight) return inflight;
 
-    const request = this.refreshQuote(key).finally(() => this.inflightQuotes.delete(key));
+    const request = withDeadline(this.refreshQuote(key), this.QUOTE_DEADLINE, undefined)
+      .then((quote) => {
+        if (quote !== undefined) return quote;
+        this.retryAfter.set(key, Date.now() + this.RETRY_DELAY);
+        return this.lastKnownQuote(key);
+      })
+      .finally(() => this.inflightQuotes.delete(key));
     this.inflightQuotes.set(key, request);
     return request;
+  }
+
+  /**
+   * Quote for display: waits at most `waitMs` for a fresh price, then settles for the last real one
+   * while the refresh carries on. Undefined means no real price is known yet. Orders must use
+   * getLiveQuote instead.
+   */
+  public static async getDisplayQuote(symbol: string, waitMs: number): Promise<MarketQuote | null | undefined> {
+    const key = symbol.toUpperCase().trim();
+    const fresh = await withDeadline(this.getLiveQuote(key).catch(() => null), waitMs, undefined);
+    if (fresh !== undefined) return fresh;
+    const cached = this.quoteCache.get(key);
+    if (!cached) return undefined;
+    // Seconds-old prices keep their status so the badge does not flicker during a slow refresh
+    return Date.now() - cached.fetchedAt < 30 * 1000 ? this.peekQuote(key) : this.lastKnownQuote(key);
+  }
+
+  /** Last real price when there is one, otherwise simulated data. */
+  private static lastKnownQuote(key: string): MarketQuote | null {
+    const lastReal = this.quoteCache.get(key)?.data;
+    if (lastReal) return { ...lastReal, status: this.isClosed(lastReal) ? 'CLOSED' : 'DELAYED' };
+    return MarketDataService.getQuote(key);
   }
 
   /** Quotes for many symbols at once; upstream calls are batched. */
@@ -369,7 +405,18 @@ export class RealtimeMarketService {
 
   /** Most recent real quote already in memory, without touching the network. */
   public static peekQuote(symbol: string): MarketQuote | undefined {
-    return this.quoteCache.get(symbol.toUpperCase().trim())?.data;
+    const quote = this.quoteCache.get(symbol.toUpperCase().trim())?.data;
+    // The market may have closed since this was cached
+    return quote?.status === 'LIVE' && this.isClosed(quote) ? { ...quote, status: 'CLOSED' } : quote;
+  }
+
+  private static isClosed(quote: Pick<MarketQuote, 'exchange' | 'timestamp'>, secondsAgo = 0): boolean {
+    return isMarketClosed(
+      quote.exchange,
+      Date.parse(quote.timestamp) / 1000,
+      this.lastExchangeTrade.get(quote.exchange) || 0,
+      Date.now() / 1000 - secondsAgo
+    );
   }
 
   /** Applies a streamed trade to the cached quote so every consumer sees the same price. */
@@ -413,6 +460,10 @@ export class RealtimeMarketService {
     }
   ): MarketQuote {
     const price = roundPrice(q.price);
+    const lastTrade = this.lastExchangeTrade.get(mapping.exchange) || 0;
+    this.lastExchangeTrade.set(mapping.exchange, Math.max(lastTrade, q.timestamp));
+    const timestamp = new Date(q.timestamp * 1000).toISOString();
+    const closed = q.status === 'LIVE' && this.isClosed({ exchange: mapping.exchange, timestamp });
     return {
       symbol: key,
       name: q.name || mapping.name,
@@ -429,8 +480,8 @@ export class RealtimeMarketService {
       bid: roundPrice(q.bid || price * 0.9998),
       ask: roundPrice(q.ask || price * 1.0002),
       currency: q.currency,
-      status: q.status,
-      timestamp: new Date(q.timestamp * 1000).toISOString(),
+      status: closed ? 'CLOSED' : q.status,
+      timestamp,
     };
   }
 
@@ -449,9 +500,7 @@ export class RealtimeMarketService {
       this.retryAfter.set(key, Date.now() + this.RETRY_DELAY);
     }
 
-    const lastReal = this.quoteCache.get(key)?.data;
-    if (lastReal) return { ...lastReal, status: 'DELAYED' };
-    return MarketDataService.getQuote(key);
+    return this.lastKnownQuote(key);
   }
 
   /** Provider chain for an instrument, best source first. */
@@ -532,6 +581,11 @@ export class RealtimeMarketService {
       // MCX contracts are priced off USD benchmarks and must be converted to INR units
       const factor = mapping.exchange === 'MCX' ? await getMcxFactor(mapping.yf) : 1;
       if (!factor) return null;
+      // Yahoo counts pre-market as open although its price is still the last close. MCX is left to
+      // Yahoo because the benchmark behind it keeps its own hours.
+      const last = { exchange: mapping.exchange, timestamp: new Date(q.timestamp * 1000).toISOString() };
+      const closed = q.marketClosed
+        || (mapping.exchange !== 'MCX' && this.isClosed(last) && this.isClosed(last, YAHOO_SETTLE_SECONDS));
       return {
         ttl: this.TTL_YAHOO,
         quote: this.buildQuote(key, mapping, {
@@ -539,7 +593,7 @@ export class RealtimeMarketService {
           price: q.price * factor, change: q.change * factor,
           open: q.open * factor, high: q.high * factor, low: q.low * factor,
           currency: mapping.exchange === 'MCX' ? 'INR' : q.currency,
-          status: q.marketClosed ? 'CLOSED' : 'DELAYED',
+          status: closed ? 'CLOSED' : 'DELAYED',
         }),
       };
     });
@@ -575,10 +629,28 @@ export class RealtimeMarketService {
     to?: number
   ): Promise<HistoricalDataResult | null> {
     const key = symbol.toUpperCase().trim();
-    const cacheKey = `${key}:${interval}:${range || 'custom'}:${limit || 0}:${from || 0}:${to || 0}`;
+    const cacheKey = `${key}:${interval}:${range || 'custom'}:${limit || 0}:${from || 0}:${to || 0}:${includeIndicators}`;
     const cached = this.candleCache.get(cacheKey);
     if (cached && Date.now() < cached.expiresAt) return cached.data;
 
+    const inflight = this.inflightCandles.get(cacheKey);
+    if (inflight) return inflight;
+    const request = this.loadCandles(key, cacheKey, interval, range, limit, includeIndicators, from, to)
+      .finally(() => this.inflightCandles.delete(cacheKey));
+    this.inflightCandles.set(cacheKey, request);
+    return request;
+  }
+
+  private static async loadCandles(
+    key: string,
+    cacheKey: string,
+    interval: CandleInterval,
+    range: HistoryRange | undefined,
+    limit: number | undefined,
+    includeIndicators: boolean,
+    from: number | undefined,
+    to: number | undefined
+  ): Promise<HistoricalDataResult | null> {
     await InstrumentMasterService.getInstrumentAsync(key).catch(() => undefined);
     const mapping = this.getMapping(key);
     const seconds = INTERVAL_SECONDS[interval] || 900;
@@ -616,7 +688,7 @@ export class RealtimeMarketService {
     }
 
     for (const source of sources) {
-      let candles = await source.load().catch(() => [] as Candle[]);
+      let candles = await withDeadline(source.load().catch(() => [] as Candle[]), this.CANDLE_SOURCE_DEADLINE, []);
       // A 1D view means the latest session, which may be days ago over a weekend or holiday
       if (range === '1D' && seconds < 86400 && mapping.category !== 'CRYPTO') {
         candles = this.lastSession(candles);
@@ -626,7 +698,8 @@ export class RealtimeMarketService {
       if (limit && !range) candles = candles.slice(-limit);
       if (candles.length === 0) continue;
 
-      const latestQuote = isCurrent ? await this.getLiveQuote(key) : null;
+      // The candles already end near the current price, so a slow quote must not hold the chart back
+      const latestQuote = (isCurrent && await this.getDisplayQuote(key, this.CANDLE_QUOTE_WAIT)) || null;
       this.syncLastCandle(candles, latestQuote, seconds);
       if (source.name !== 'AMFI') {
         this.persistCandlesAsync(key, interval, candles, mapping.exchange, source.name).catch(() => {});

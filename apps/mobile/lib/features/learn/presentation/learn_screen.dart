@@ -1,8 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tradeverse_mobile/core/theme/app_colors.dart';
 import 'package:tradeverse_mobile/core/theme/app_typography.dart';
+import 'package:tradeverse_mobile/core/widgets/app_surface.dart';
 import 'package:tradeverse_mobile/features/learn/domain/learn_models.dart';
 import 'package:tradeverse_mobile/features/learn/presentation/providers/learn_provider.dart';
 import 'package:tradeverse_mobile/shared/widgets/loading_state_widget.dart';
@@ -105,7 +107,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceLowest,
+                        color: AppColors.surfaceHigh,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(
@@ -177,33 +179,18 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
           return SafeArea(
             top: false,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Quiz: ${module.title}',
-                        style: AppTypography.headlineSm.copyWith(fontSize: 15),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 20),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                    ),
-                  ],
-                ),
+                SheetHeader(title: 'Quiz: ${module.title}', onClose: () => Navigator.of(ctx).pop()),
                 const SizedBox(height: 12),
                 Text(quiz.question, style: AppTypography.bodyLg.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 16),
                 ...List.generate(quiz.options.length, (idx) {
                   final isSelected = selectedOption == idx;
-                  Color tileColor = AppColors.surfaceLowest;
+                  Color tileColor = AppColors.surfaceHigh;
                   Color borderColor = AppColors.borderSubtle;
 
                   if (submitted) {
@@ -344,7 +331,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
               padding: EdgeInsets.only(
                 left: 20,
                 right: 20,
-                top: 20,
+                top: 10,
                 bottom: keyboardInset + 20,
               ),
               child: SizedBox(
@@ -352,24 +339,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            const Icon(Icons.auto_awesome, color: AppColors.primary, size: 20),
-                            const SizedBox(width: 8),
-                            Text('AI Trading Tutor', style: AppTypography.headlineSm),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 20),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
-                  ),
+                  SheetHeader(title: 'AI Trading Tutor', onClose: () => Navigator.of(ctx).pop()),
                   const SizedBox(height: 4),
                   Text(
                     'Ask anything about candlesticks, order execution, indicators, or risk rules.',
@@ -384,7 +354,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                           decoration: InputDecoration(
                             hintText: 'e.g. How does 5x leverage work?',
                             filled: true,
-                            fillColor: AppColors.surfaceLowest,
+                            fillColor: AppColors.surfaceHigh,
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                           ),
                           onSubmitted: (val) async {
@@ -426,7 +396,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                               Container(
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: AppColors.surfaceLowest,
+                                  color: AppColors.surfaceHigh,
                                   borderRadius: BorderRadius.circular(18),
                                 ),
                                 child: Column(
@@ -514,7 +484,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
         backgroundColor: AppColors.background,
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.onSurface),
+            icon: const Icon(Icons.arrow_back_ios_new, size: 20),
             onPressed: () => context.pop(),
           ),
           title: Text('Learn Trading with AI', style: AppTypography.headlineSm),
@@ -534,24 +504,20 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
         onPressed: _openTutorModal,
       ),
       body: modulesAsync.when(
-        data: (modules) => ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        data: (modules) => ListView.builder(
+          // Extra room so the last module clears the tutor button
+          padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.paddingOf(context).bottom + 88),
           itemCount: modules.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             final mod = modules[index];
             final isDone = completed.contains(mod.id);
 
-            return Container(
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainer,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: isDone ? AppColors.secondary.withOpacity(0.5) : Colors.transparent,
-                ),
-              ),
+            return GroupedRow(
+              index: index,
+              count: modules.length,
+              separatorIndent: 68,
               child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 onTap: () => _openModuleDetail(mod),
                 leading: Container(
                   width: 38,
@@ -569,7 +535,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                     ),
                   ),
                 ),
-                title: Text(mod.title, style: AppTypography.headlineSm.copyWith(fontSize: 14)),
+                title: Text(mod.title, style: AppTypography.headlineSm),
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Wrap(
@@ -594,7 +560,7 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
                 ),
                 trailing: isDone
                     ? const Icon(Icons.check_circle, color: AppColors.secondary, size: 22)
-                    : const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.outline),
+                    : const Icon(CupertinoIcons.chevron_right, size: 16, color: AppColors.outline),
               ),
             );
           },

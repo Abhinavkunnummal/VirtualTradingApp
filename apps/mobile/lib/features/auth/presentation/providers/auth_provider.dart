@@ -5,6 +5,7 @@ import 'package:tradeverse_mobile/core/network/token_storage.dart';
 import 'package:tradeverse_mobile/core/network/api_exceptions.dart';
 import 'package:tradeverse_mobile/core/constants/api_constants.dart';
 import 'package:tradeverse_mobile/core/network/live_ticker_service.dart';
+import 'package:tradeverse_mobile/core/storage/local_cache.dart';
 import 'package:tradeverse_mobile/features/auth/domain/auth_models.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) {
@@ -32,6 +33,7 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
     },
     onLogout: () {
       ref.read(liveQuotesProvider.notifier).updateAuthToken(null);
+      ref.read(localCacheProvider).clear();
     },
   );
 });

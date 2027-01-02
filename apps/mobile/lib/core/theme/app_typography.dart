@@ -2,37 +2,37 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
-/// Plus Jakarta Sans for titles; Inter for text and tabular figures.
+/// One family throughout, set tight at large sizes the way iOS sets San Francisco.
 class AppTypography {
-  static TextStyle get displayLg => GoogleFonts.plusJakartaSans(
-        fontSize: 32,
+  static TextStyle get displayLg => GoogleFonts.inter(
+        fontSize: 34,
         fontWeight: FontWeight.w700,
-        height: 40 / 32,
-        letterSpacing: -0.96,
+        height: 41 / 34,
+        letterSpacing: -1.0,
         color: AppColors.onSurface,
       );
 
-  static TextStyle get displaySm => GoogleFonts.plusJakartaSans(
+  static TextStyle get displaySm => GoogleFonts.inter(
         fontSize: 24,
         fontWeight: FontWeight.w700,
         height: 32 / 24,
-        letterSpacing: -0.48,
+        letterSpacing: -0.6,
         color: AppColors.onSurface,
       );
 
-  static TextStyle get headlineMd => GoogleFonts.plusJakartaSans(
+  static TextStyle get headlineMd => GoogleFonts.inter(
         fontSize: 20,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         height: 28 / 20,
-        letterSpacing: -0.3,
+        letterSpacing: -0.45,
         color: AppColors.onSurface,
       );
 
-  static TextStyle get headlineSm => GoogleFonts.plusJakartaSans(
+  static TextStyle get headlineSm => GoogleFonts.inter(
         fontSize: 16,
         fontWeight: FontWeight.w600,
         height: 24 / 16,
-        letterSpacing: -0.16,
+        letterSpacing: -0.3,
         color: AppColors.onSurface,
       );
 

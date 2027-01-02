@@ -1,5 +1,5 @@
 import { TechnicalIndicatorService, TechnicalIndicators } from './indicators';
-import { usEasternOffset } from './marketSession';
+import { mcxCloseSecond, usEasternOffset } from './marketSession';
 
 export type ExchangeType = 'NSE' | 'BSE' | 'MCX' | 'US' | 'CRYPTO' | 'AMFI' | 'GLOBAL';
 export type AssetCategory = 'EQUITY' | 'INDEX' | 'COMMODITY' | 'CRYPTO' | 'DERIVATIVE' | 'ETF' | 'MUTUAL_FUND' | 'IPO';
@@ -666,10 +666,11 @@ export class MarketDataService {
       }
     }
 
-    // MCX: 09:00 AM to 11:30 PM IST (540 to 1410m), Mon-Fri
+    // MCX: 09:00 to 23:30 IST, or 23:55 while New York is on standard time, Mon-Fri
+    const mcxClose = mcxCloseSecond(now.getTime() / 1000) / 60;
     let mcxSession: 'REGULAR' | 'CLOSED' = 'CLOSED';
     let isMCXOpen = false;
-    if (isIndianWeekday && istMinutes >= 540 && istMinutes < 1410) {
+    if (isIndianWeekday && istMinutes >= 540 && istMinutes < mcxClose) {
       mcxSession = 'REGULAR';
       isMCXOpen = true;
     }
@@ -717,7 +718,7 @@ export class MarketDataService {
           isOpen: isMCXOpen,
           session: mcxSession,
           timezone: 'Asia/Kolkata',
-          tradingHours: '09:00 - 23:30 IST',
+          tradingHours: `09:00 - ${mcxClose === 1435 ? '23:55' : '23:30'} IST`,
         },
         {
           exchange: 'US',

@@ -67,8 +67,8 @@ class InstrumentPriceColumn extends StatelessWidget {
               priceStr,
               textAlign: TextAlign.right,
               style: AppTypography.numericTable.copyWith(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -84,8 +84,8 @@ class InstrumentPriceColumn extends StatelessWidget {
               textAlign: TextAlign.right,
               style: AppTypography.numericTable.copyWith(
                 color: changeColor,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),

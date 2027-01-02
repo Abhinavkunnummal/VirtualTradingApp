@@ -1,3 +1,5 @@
+import 'dart:ui';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,7 +59,7 @@ class _AppShellState extends State<AppShell> {
           ),
           backgroundColor: AppColors.surfaceHighest,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -79,80 +81,63 @@ class _AppShellState extends State<AppShell> {
         _handleBackPress();
       },
       child: Scaffold(
+        // Lists scroll behind the translucent tab bar; screens add its height to their bottom padding.
+        extendBody: true,
         body: Column(
           children: [
             const _ServerWakingBanner(),
             Expanded(child: widget.navigationShell),
           ],
         ),
-        bottomNavigationBar: _FloatingNavBar(currentIndex: currentIndex, onTap: _onItemTapped),
+        bottomNavigationBar: _TabBar(currentIndex: currentIndex, onTap: _onItemTapped),
       ),
     );
   }
 }
 
-/// Floating tab bar. The middle destination is the app's main action, so it is always filled.
-class _FloatingNavBar extends StatelessWidget {
+/// Translucent tab bar, flush with the bottom edge.
+class _TabBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  const _FloatingNavBar({required this.currentIndex, required this.onTap});
+  const _TabBar({required this.currentIndex, required this.onTap});
+
+  static const List<(String, IconData, IconData)> _items = [
+    ('Home', CupertinoIcons.house, CupertinoIcons.house_fill),
+    ('Markets', CupertinoIcons.chart_bar, CupertinoIcons.chart_bar_fill),
+    ('Trade', CupertinoIcons.arrow_up_arrow_down_circle, CupertinoIcons.arrow_up_arrow_down_circle_fill),
+    ('Community', CupertinoIcons.bubble_left_bubble_right, CupertinoIcons.bubble_left_bubble_right_fill),
+    ('Portfolio', CupertinoIcons.chart_pie, CupertinoIcons.chart_pie_fill),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 66,
-        margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceHigh,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
-          child: Material(
-            type: MaterialType.transparency,
-            child: Row(
-              children: [
-                _NavBarItem(
-                  icon: Icons.home_outlined,
-                  activeIcon: Icons.home_rounded,
-                  label: 'Home',
-                  isActive: currentIndex == 0,
-                  onTap: () => onTap(0),
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppColors.barFill,
+            border: Border(top: BorderSide(color: AppColors.borderSubtle, width: 0.5)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: SizedBox(
+                height: 56,
+                child: Row(
+                  children: [
+                    for (final (index, (label, icon, activeIcon)) in _items.indexed)
+                      _TabBarItem(
+                        label: label,
+                        icon: index == currentIndex ? activeIcon : icon,
+                        isActive: index == currentIndex,
+                        onTap: () => onTap(index),
+                      ),
+                  ],
                 ),
-                _NavBarItem(
-                  icon: Icons.candlestick_chart_outlined,
-                  activeIcon: Icons.candlestick_chart,
-                  label: 'Markets',
-                  isActive: currentIndex == 1,
-                  onTap: () => onTap(1),
-                ),
-                _NavBarItem(
-                  icon: Icons.swap_vert_rounded,
-                  activeIcon: Icons.swap_vert_rounded,
-                  label: 'Trade',
-                  isActive: currentIndex == 2,
-                  isPrimaryAction: true,
-                  onTap: () => onTap(2),
-                ),
-                _NavBarItem(
-                  icon: Icons.forum_outlined,
-                  activeIcon: Icons.forum_rounded,
-                  label: 'Community',
-                  isActive: currentIndex == 3,
-                  onTap: () => onTap(3),
-                ),
-                _NavBarItem(
-                  icon: Icons.pie_chart_outline_rounded,
-                  activeIcon: Icons.pie_chart_rounded,
-                  label: 'Portfolio',
-                  isActive: currentIndex == 4,
-                  onTap: () => onTap(4),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -161,64 +146,40 @@ class _FloatingNavBar extends StatelessWidget {
   }
 }
 
-class _NavBarItem extends StatelessWidget {
-  final IconData icon;
-  final IconData activeIcon;
+class _TabBarItem extends StatelessWidget {
   final String label;
+  final IconData icon;
   final bool isActive;
-  final bool isPrimaryAction;
   final VoidCallback onTap;
 
-  const _NavBarItem({
-    required this.icon,
-    required this.activeIcon,
+  const _TabBarItem({
     required this.label,
+    required this.icon,
     required this.isActive,
     required this.onTap,
-    this.isPrimaryAction = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final Color iconColor;
-    final Color pillColor;
-    if (isPrimaryAction) {
-      iconColor = AppColors.onPrimary;
-      pillColor = AppColors.primaryBrand;
-    } else {
-      iconColor = isActive ? AppColors.primary : AppColors.outline;
-      pillColor = isActive ? AppColors.primaryBrand.withOpacity(0.22) : Colors.transparent;
-    }
-
+    final color = isActive ? AppColors.primary : AppColors.outline;
     return Expanded(
       child: Semantics(
         button: true,
         selected: isActive,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 48,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: pillColor,
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Icon(isActive ? activeIcon : icon, size: 22, color: iconColor),
-              ),
+              Icon(icon, size: 25, color: color),
               const SizedBox(height: 3),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: AppTypography.labelSm.copyWith(
-                    color: isActive ? AppColors.primary : AppColors.outline,
-                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
+                child: Text(label, style: AppTypography.labelSm.copyWith(fontSize: 10, color: color)),
               ),
             ],
           ),

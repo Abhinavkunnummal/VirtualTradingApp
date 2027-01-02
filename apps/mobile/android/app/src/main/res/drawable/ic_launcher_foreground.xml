@@ -6,31 +6,31 @@
     android:viewportHeight="108">
     <!-- Horizontal Crossbar of 'T' (Resistance breakout level) in Electric Violet -->
     <path
-        android:fillColor="#7C6BFF"
+        android:fillColor="#0A84FF"
         android:pathData="M26,28 H82 V38 H26 Z"/>
 
     <!-- Central Candlestick Stem of 'T' -->
     <!-- Wicks -->
     <path
-        android:fillColor="#7C6BFF"
+        android:fillColor="#0A84FF"
         android:pathData="M52,38 H56 V84 H52 Z"/>
     <!-- Candle Body -->
     <path
-        android:fillColor="#7C6BFF"
+        android:fillColor="#0A84FF"
         android:pathData="M46,44 H62 V74 H46 Z"/>
 
     <!-- Right Bullish Signal Candlestick in Neon Cyan -->
     <!-- Wick -->
     <path
-        android:fillColor="#2FD6A0"
+        android:fillColor="#30D158"
         android:pathData="M73,42 H77 V78 H73 Z"/>
     <!-- Candle Body -->
     <path
-        android:fillColor="#2FD6A0"
+        android:fillColor="#30D158"
         android:pathData="M68,48 H82 V70 H68 Z"/>
 
     <!-- Left Accumulation Candlestick in Muted Violet -->
     <path
-        android:fillColor="#4D46B8"
+        android:fillColor="#0A5299"
         android:pathData="M28,58 H40 V76 H28 Z"/>
 </vector>

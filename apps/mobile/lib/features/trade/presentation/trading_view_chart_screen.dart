@@ -10,6 +10,7 @@ import '../../../core/network/live_ticker_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_shimmer.dart';
+import '../../../core/widgets/app_surface.dart';
 import '../../../shared/widgets/error_state_widget.dart';
 import '../../markets/domain/market_models.dart';
 import '../../portfolio/domain/portfolio_models.dart';
@@ -56,6 +57,7 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
   String? _subscribedSymbol;
   String? _subscribedInterval;
   String? _lastSyncedQueryKey;
+  bool _awaitingFreshCandles = false;
 
   static const List<String> _supportedIntervals = ['1m', '5m', '15m', '1h', '1d'];
 
@@ -205,7 +207,7 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
 
     // Re-fetch latest candles after network reconnect, and let the refreshed
     // history reach the WebView even though the query itself is unchanged.
-    _lastSyncedQueryKey = null;
+    _awaitingFreshCandles = true;
     ref.invalidate(candlesProvider(CandleQuery(
       symbol: instrument.symbol,
       interval: interval,
@@ -525,22 +527,7 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.auto_awesome, color: AppColors.zerodhaBlue, size: 20),
-                            const SizedBox(width: 8),
-                            Text('AI Technical Insight', style: AppTypography.headlineSm),
-                          ],
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close, size: 20),
-                          onPressed: () => Navigator.of(ctx).pop(),
-                        ),
-                      ],
-                    ),
+                    SheetHeader(title: 'AI Technical Insight', onClose: () => Navigator.of(ctx).pop()),
                     const SizedBox(height: 12),
                     Text(
                       'Symbol: ${instrument.symbol} (${instrument.name})',
@@ -609,9 +596,11 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
     final currentQueryKey = '${instrument.symbol}_${interval}_$range';
     candlesAsync.whenData((candlesList) {
       if (!candlesAsync.isLoading &&
-          _lastSyncedQueryKey != currentQueryKey &&
+          (_lastSyncedQueryKey != currentQueryKey ||
+              (_awaitingFreshCandles && candlesList is! CachedCandles)) &&
           candlesList.isNotEmpty) {
         _lastSyncedQueryKey = currentQueryKey;
+        _awaitingFreshCandles = candlesList is CachedCandles;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _syncCandlesToWebView();
           _syncPositionLinesToWebView();
@@ -652,9 +641,10 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
         backgroundColor: AppColors.tvDarkBg,
+        centerTitle: false,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.onSurface),
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
           onPressed: () => context.pop(),
         ),
         title: Row(
@@ -679,7 +669,6 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                           decoration: BoxDecoration(
                             color: AppColors.tvCardBg,
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.tvBorder),
                           ),
                           child: Text(
                             instrument.exchange,
@@ -705,9 +694,6 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                               decoration: BoxDecoration(
                                 color: badgeColor.withOpacity(0.18),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: badgeColor.withOpacity(0.4),
-                                ),
                               ),
                               child: Text(
                                 badgeText,
@@ -754,8 +740,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: const BoxDecoration(
-                color: AppColors.tvCardBg,
-                border: Border(bottom: BorderSide(color: AppColors.tvBorder)),
+                color: AppColors.tvDarkBg,
+                border: Border(bottom: BorderSide(color: AppColors.tvBorder, width: 0.5)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -824,17 +810,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                 margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: holdingIsPos
-                        ? [AppColors.kiteGreen.withOpacity(0.15), AppColors.tvCardBg]
-                        : [AppColors.kiteRed.withOpacity(0.15), AppColors.tvCardBg],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  color: (holdingIsPos ? AppColors.kiteGreen : AppColors.kiteRed).withOpacity(0.14),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: (holdingIsPos ? AppColors.kiteGreen : AppColors.kiteRed).withOpacity(0.4),
-                  ),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -898,8 +875,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: const BoxDecoration(
-                color: AppColors.tvCardBg,
-                border: Border(bottom: BorderSide(color: AppColors.tvBorder)),
+                color: AppColors.tvDarkBg,
+                border: Border(bottom: BorderSide(color: AppColors.tvBorder, width: 0.5)),
               ),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -918,11 +895,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
-                                color: isSelected ? AppColors.zerodhaBlue : Colors.transparent,
+                                color: isSelected ? AppColors.segmentThumb : Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isSelected ? AppColors.zerodhaBlue : AppColors.tvBorder,
-                                ),
                               ),
                               child: Text(
                                 i.toUpperCase(),
@@ -939,38 +913,37 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                     ),
                     const SizedBox(width: 6),
 
-                    // Multi-Year Range Selection Pills
-                    Row(
-                      children: ['1D', '5D', '1M', '3M', '6M', '1Y', '3Y', '5Y', 'MAX'].map((r) {
-                        final isSelected = r.toUpperCase() == range.toUpperCase();
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(6),
-                            onTap: () => _changeRange(r),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: isSelected ? AppColors.zerodhaBlue : Colors.transparent,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: isSelected ? AppColors.zerodhaBlue : AppColors.tvBorder,
+                    // Short screens have no room for the range bar below the chart
+                    if (MediaQuery.of(context).size.height < 600) ...[
+                      Row(
+                        children: ['1D', '5D', '1M', '3M', '6M', '1Y', '3Y', '5Y', 'MAX'].map((r) {
+                          final isSelected = r.toUpperCase() == range.toUpperCase();
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () => _changeRange(r),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? AppColors.segmentThumb : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
-                              ),
-                              child: Text(
-                                r,
-                                style: AppTypography.labelSm.copyWith(
-                                  fontSize: 10,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                  color: isSelected ? Colors.white : AppColors.outline,
+                                child: Text(
+                                  r,
+                                  style: AppTypography.labelSm.copyWith(
+                                    fontSize: 10,
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                    color: isSelected ? Colors.white : AppColors.outline,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(width: 6),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
 
                     // Indicators bottom sheet trigger
                     InkWell(
@@ -983,13 +956,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                         decoration: BoxDecoration(
                           color: _indicators.any((i) => i.isEnabled && i.type != 'VOLUME')
                               ? AppColors.zerodhaBlue.withOpacity(0.2)
-                              : AppColors.tvDarkBg,
+                              : AppColors.tvCardBg,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: _indicators.any((i) => i.isEnabled && i.type != 'VOLUME')
-                                ? AppColors.zerodhaBlue
-                                : AppColors.tvBorder,
-                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1021,13 +989,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                         decoration: BoxDecoration(
                           color: _isAutoAnalysisEnabled
                               ? AppColors.zerodhaBlue.withOpacity(0.2)
-                              : AppColors.tvDarkBg,
+                              : AppColors.tvCardBg,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: _isAutoAnalysisEnabled
-                                ? AppColors.zerodhaBlue
-                                : AppColors.tvBorder,
-                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1063,13 +1026,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                         decoration: BoxDecoration(
                           color: _showDrawingTools
                               ? AppColors.zerodhaBlue.withOpacity(0.2)
-                              : AppColors.tvDarkBg,
+                              : AppColors.tvCardBg,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: _showDrawingTools
-                                ? AppColors.zerodhaBlue
-                                : AppColors.tvBorder,
-                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1099,9 +1057,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                       height: 28,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       decoration: BoxDecoration(
-                        color: AppColors.tvDarkBg,
+                        color: AppColors.tvCardBg,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.tvBorder),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1127,7 +1084,7 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: const BoxDecoration(
-                    color: AppColors.surfaceLowest,
+                    color: AppColors.tvCardBg,
                     border: Border(bottom: BorderSide(color: AppColors.tvBorder)),
                   ),
                 child: SingleChildScrollView(
@@ -1211,7 +1168,7 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                 height: 36,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: const BoxDecoration(
-                  color: AppColors.surfaceLowest,
+                  color: AppColors.tvCardBg,
                   border: Border(bottom: BorderSide(color: AppColors.tvBorder)),
                 ),
                 child: SingleChildScrollView(
@@ -1342,11 +1299,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: const BoxDecoration(
-                  color: AppColors.tvCardBg,
-                  border: Border(
-                    top: BorderSide(color: AppColors.tvBorder),
-                    bottom: BorderSide(color: AppColors.tvBorder),
-                  ),
+                  color: AppColors.tvDarkBg,
+                  border: Border(top: BorderSide(color: AppColors.tvBorder, width: 0.5)),
                 ),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -1363,11 +1317,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: isSelected ? AppColors.zerodhaBlue : Colors.transparent,
+                                color: isSelected ? AppColors.segmentThumb : Colors.transparent,
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: isSelected ? AppColors.zerodhaBlue : AppColors.tvBorder,
-                                ),
                               ),
                               child: Text(
                                 r,
@@ -1393,8 +1344,8 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                 vertical: MediaQuery.of(context).size.height < 600 ? 6 : 12,
               ),
               decoration: const BoxDecoration(
-                color: AppColors.tvCardBg,
-                border: Border(top: BorderSide(color: AppColors.tvBorder)),
+                color: AppColors.tvDarkBg,
+                border: Border(top: BorderSide(color: AppColors.tvBorder, width: 0.5)),
               ),
               child: Row(
                 children: [
@@ -1406,7 +1357,6 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                           backgroundColor: AppColors.secondaryContainer,
                           foregroundColor: AppColors.onSecondary,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          elevation: 2,
                         ),
                         onPressed: () => _openQuickOrderModal(context, instrument, ltp, true),
                         child: FittedBox(
@@ -1435,7 +1385,6 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
                           backgroundColor: AppColors.tertiaryContainer,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          elevation: 2,
                         ),
                         onPressed: () => _openQuickOrderModal(context, instrument, ltp, false),
                         child: FittedBox(
@@ -1475,7 +1424,7 @@ class _TradingViewChartScreenState extends ConsumerState<TradingViewChartScreen>
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.tvCardBg : Colors.transparent,
+            color: isSelected ? AppColors.surfaceHighest : Colors.transparent,
             borderRadius: BorderRadius.circular(6),
           ),
           child: Icon(
@@ -1668,10 +1617,10 @@ class _QuickOrderSheetState extends ConsumerState<_QuickOrderSheet> {
           Center(
             child: Container(
               width: 36,
-              height: 4,
+              height: 5,
               decoration: BoxDecoration(
-                color: AppColors.outline.withOpacity(0.3),
-                borderRadius: BorderRadius.circular(2),
+                color: AppColors.segmentThumb,
+                borderRadius: BorderRadius.circular(3),
               ),
             ),
           ),
@@ -1724,7 +1673,7 @@ class _QuickOrderSheetState extends ConsumerState<_QuickOrderSheet> {
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: AppColors.surfaceLowest,
+              color: AppColors.surfaceHigh,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
@@ -1792,7 +1741,7 @@ class _QuickOrderSheetState extends ConsumerState<_QuickOrderSheet> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
-                      color: _product == 'MIS' ? AppColors.zerodhaBlue.withOpacity(0.15) : AppColors.surfaceLowest,
+                      color: _product == 'MIS' ? AppColors.zerodhaBlue.withOpacity(0.15) : AppColors.surfaceHigh,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: _product == 'MIS' ? AppColors.zerodhaBlue : Colors.transparent,
@@ -1816,7 +1765,7 @@ class _QuickOrderSheetState extends ConsumerState<_QuickOrderSheet> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
-                      color: _product == 'CNC' ? AppColors.zerodhaBlue.withOpacity(0.15) : AppColors.surfaceLowest,
+                      color: _product == 'CNC' ? AppColors.zerodhaBlue.withOpacity(0.15) : AppColors.surfaceHigh,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: _product == 'CNC' ? AppColors.zerodhaBlue : Colors.transparent,
@@ -1884,9 +1833,8 @@ class _QuickOrderSheetState extends ConsumerState<_QuickOrderSheet> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.surfaceLowest,
+              color: AppColors.surfaceHigh,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.outlineVariant),
             ),
             child: Column(
               children: [

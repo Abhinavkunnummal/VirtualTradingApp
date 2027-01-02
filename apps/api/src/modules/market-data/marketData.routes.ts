@@ -5,22 +5,27 @@ import { AlphaVantageService } from './alphaVantage.service';
 import { TechnicalIndicatorService, TechnicalIndicators } from './indicators';
 import { RealtimeMarketService } from './realtimeMarket.service';
 import { InstrumentMasterService, InstrumentSearchQuerySchema } from './instrumentMaster.service';
-import { roundPrice } from './quoteProviders';
+import { roundPrice, withDeadline } from './quoteProviders';
 import { optionalAuth } from '../../middleware/auth.middleware';
 
 export const marketDataRouter = express.Router();
 
 marketDataRouter.use(optionalAuth);
 
-/** Replaces catalog placeholder prices with live quotes, waiting at most about a second. */
+/** Longest the app's price refresh waits for a slow provider before settling for the last price. */
+const QUOTES_WAIT_MS = 2000;
+
+/**
+ * Replaces catalog placeholder prices with live quotes. Waits about a second when most prices are
+ * unknown, and not at all otherwise: the refresh carries on and the ticker streams the changes.
+ */
 const withLivePrices = async (instruments: any[]) => {
   if (process.env.NODE_ENV === 'test' || instruments.length === 0) return instruments;
   const symbols = instruments.slice(0, 300).map((i) => i.symbol as string);
   // Warms the quote cache; rows still missing after the deadline are filled by the ticker stream
-  await Promise.race([
-    RealtimeMarketService.getLiveQuotes(symbols, 60 * 1000),
-    new Promise((resolve) => setTimeout(resolve, 1200)),
-  ]);
+  const known = symbols.filter((s) => RealtimeMarketService.peekQuote(s)).length;
+  const refresh = RealtimeMarketService.getLiveQuotes(symbols, 60 * 1000);
+  if (known < symbols.length / 2) await withDeadline(refresh, 1200, undefined);
   return instruments.map((item) => {
     const quote = RealtimeMarketService.peekQuote(item.symbol);
     // A currency mismatch means the ticker resolved to a different exchange's listing
@@ -204,8 +209,9 @@ marketDataRouter.get('/quotes', async (req: Request, res: Response) => {
     symbols.map(async (sym) => {
       if (!forceSimulated && (!isTest || forceLive)) {
         try {
-          const live = await RealtimeMarketService.getLiveQuote(sym);
+          const live = await RealtimeMarketService.getDisplayQuote(sym, QUOTES_WAIT_MS);
           if (live) return live;
+          if (live === undefined) return null; // still loading: leave it out rather than invent a price
         } catch {
           // Fallback
         }

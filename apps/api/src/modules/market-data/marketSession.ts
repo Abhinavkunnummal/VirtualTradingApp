@@ -47,3 +47,57 @@ export function isBeforeOpen(exchange: string, ts: number): boolean {
   if (!session) return false;
   return (((ts + session.offset) % DAY) + DAY) % DAY < session.open;
 }
+
+/** MCX trades until 23:30 IST, or 23:55 while New York is on standard time. */
+export function mcxCloseSecond(ts: number): number {
+  return usEasternOffset(ts) === -5 * 3600 ? 86100 : 84600;
+}
+
+/** Trading periods in seconds from local midnight. Extended ones only trade some instruments. */
+function getTradingPeriods(
+  exchange: string,
+  ts: number
+): { offset: number; periods: Array<{ start: number; end: number; extended?: boolean }> } | null {
+  if (exchange === 'NSE' || exchange === 'BSE') {
+    return { offset: IST_OFFSET, periods: [{ start: 32400, end: 55800 }] }; // pre-open auction included
+  }
+  if (exchange === 'MCX') {
+    return { offset: IST_OFFSET, periods: [{ start: 32400, end: mcxCloseSecond(ts) }] };
+  }
+  if (exchange === 'US') {
+    return {
+      offset: usEasternOffset(ts),
+      periods: [
+        { start: 14400, end: 34200, extended: true },
+        { start: 34200, end: 57600 },
+        { start: 57600, end: 72000, extended: true },
+      ],
+    };
+  }
+  return null;
+}
+
+/**
+ * True when a price is the last one of a finished session. Exchanges without fixed hours never close.
+ *
+ * Holidays need no calendar: on a normal day something on the exchange has traded since the open,
+ * so `lastExchangeTrade` (the newest trade seen on any instrument) stays behind the open only when
+ * the exchange is shut. An instrument that trades rarely is therefore not mistaken for a closed one.
+ */
+export function isMarketClosed(exchange: string, lastTrade: number, lastExchangeTrade: number, now: number): boolean {
+  const hours = getTradingPeriods(exchange, now);
+  if (!hours) return false;
+  const local = now + hours.offset;
+  const day = Math.floor(local / DAY);
+  const weekday = (day + 4) % 7; // 1970-01-01 was a Thursday
+  if (weekday === 0 || weekday === 6) return true;
+
+  const second = local - day * DAY;
+  const period = hours.periods.find((p) => second >= p.start && second < p.end);
+  if (!period) return true;
+
+  const startedAt = day * DAY + period.start - hours.offset;
+  // Closing prices are stamped at the bell or seconds after it, and are not extended-hours trades
+  if (period.extended) return lastTrade <= startedAt + 60;
+  return Math.max(lastTrade, lastExchangeTrade) < startedAt;
+}

@@ -120,6 +120,8 @@ const InstrumentSchema = new Schema<IInstrument>(
     },
     schemeCode: {
       type: String,
+      sparse: true, // indexed because symbol lookups match on it; one unindexed branch scans everything
+      index: true,
       trim: true,
     },
   },

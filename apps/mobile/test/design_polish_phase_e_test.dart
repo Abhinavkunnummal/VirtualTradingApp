@@ -8,12 +8,12 @@ import 'package:tradeverse_mobile/core/widgets/empty_state_view.dart';
 void main() {
   group('Phase E - Theme & Typography Verification', () {
     test('Midnight color palette constants are configured', () {
-      expect(AppColors.background, const Color(0xFF0B0A14));
-      expect(AppColors.surfaceContainer, const Color(0xFF181629));
-      expect(AppColors.borderSubtle, const Color(0xFF262339));
-      expect(AppColors.kiteGreen, const Color(0xFF2FD6A0));
-      expect(AppColors.kiteRed, const Color(0xFFFF6B7A));
-      expect(AppColors.zerodhaBlue, const Color(0xFF7C6BFF));
+      expect(AppColors.background, const Color(0xFF000000));
+      expect(AppColors.surfaceContainer, const Color(0xFF1C1C1E));
+      expect(AppColors.borderSubtle, const Color(0xFF38383A));
+      expect(AppColors.kiteGreen, const Color(0xFF30D158));
+      expect(AppColors.kiteRed, const Color(0xFFFF453A));
+      expect(AppColors.zerodhaBlue, const Color(0xFF0A84FF));
     });
 
     testWidgets('Numeric typography styles contain tabular figures feature', (WidgetTester tester) async {

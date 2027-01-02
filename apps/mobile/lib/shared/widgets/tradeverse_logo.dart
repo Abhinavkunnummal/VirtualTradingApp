@@ -81,13 +81,13 @@ class _TradeVerseLogoPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Violet accent paint
-    final violetPaint = Paint()
+    // Brand blue
+    final brandPaint = Paint()
       ..color = AppColors.zerodhaBlue
       ..style = PaintingStyle.fill;
 
-    // Cyan accent paint
-    final cyanPaint = Paint()
+    // Gain green
+    final gainPaint = Paint()
       ..color = AppColors.secondary
       ..style = PaintingStyle.fill;
 
@@ -102,7 +102,7 @@ class _TradeVerseLogoPainter extends CustomPainter {
       Rect.fromLTWH(w * 0.20, h * 0.22, w * 0.60, h * 0.13),
       Radius.circular(w * 0.05),
     );
-    canvas.drawRRect(crossBarRect, violetPaint);
+    canvas.drawRRect(crossBarRect, brandPaint);
 
     // 2. Central vertical stem of 'T' formed by primary candlestick bar
     // Upper wick
@@ -116,7 +116,7 @@ class _TradeVerseLogoPainter extends CustomPainter {
       Rect.fromLTWH(w * 0.43, h * 0.40, w * 0.14, h * 0.36),
       Radius.circular(w * 0.03),
     );
-    canvas.drawRRect(stemBarRect, violetPaint);
+    canvas.drawRRect(stemBarRect, brandPaint);
     // Lower wick
     canvas.drawLine(
       Offset(w * 0.50, h * 0.76),
@@ -124,22 +124,22 @@ class _TradeVerseLogoPainter extends CustomPainter {
       wickPaint,
     );
 
-    // 3. Upward geometric signal accent bar (Bullish breakout in neon cyan)
+    // 3. Upward geometric signal accent bar (Bullish breakout)
     final signalRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(w * 0.64, h * 0.44, w * 0.12, h * 0.24),
       Radius.circular(w * 0.03),
     );
-    canvas.drawRRect(signalRect, cyanPaint);
+    canvas.drawRRect(signalRect, gainPaint);
 
-    // Cyan wick
-    final cyanWickPaint = Paint()
+    // Gain wick
+    final gainWickPaint = Paint()
       ..color = AppColors.secondary
       ..strokeWidth = w * 0.04
       ..style = PaintingStyle.stroke;
     canvas.drawLine(
       Offset(w * 0.70, h * 0.38),
       Offset(w * 0.70, h * 0.72),
-      cyanWickPaint,
+      gainWickPaint,
     );
 
     // 4. Left foundation support candle bar
@@ -147,10 +147,10 @@ class _TradeVerseLogoPainter extends CustomPainter {
       Rect.fromLTWH(w * 0.24, h * 0.54, w * 0.11, h * 0.20),
       Radius.circular(w * 0.03),
     );
-    final mutedViolet = Paint()
+    final mutedBrand = Paint()
       ..color = AppColors.zerodhaBlue.withOpacity(0.5)
       ..style = PaintingStyle.fill;
-    canvas.drawRRect(leftRect, mutedViolet);
+    canvas.drawRRect(leftRect, mutedBrand);
   }
 
   @override

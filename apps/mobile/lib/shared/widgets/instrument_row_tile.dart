@@ -6,7 +6,8 @@ import '../../core/widgets/app_surface.dart';
 import 'mini_sparkline.dart';
 import 'instrument_price_column.dart';
 
-/// Standard financial instrument row tile used across Markets, Search, and Watchlist
+/// Instrument row used across Home, Markets and search. It draws no background of its own:
+/// place it in a [GroupedRow] or on any surface.
 class InstrumentRowTile extends StatelessWidget {
   final String symbol;
   final String name;
@@ -55,16 +56,14 @@ class InstrumentRowTile extends StatelessWidget {
     final isFlat = !isPos && !isNeg;
 
     return Material(
-      color: AppColors.surfaceContainer,
-      borderRadius: BorderRadius.circular(18),
+      type: MaterialType.transparency,
       child: InkWell(
         onTap: () {
           HapticFeedback.lightImpact();
           onTap();
         },
-        borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               SymbolAvatar(symbol: symbol),
@@ -77,14 +76,14 @@ class InstrumentRowTile extends StatelessWidget {
                   children: [
                     Text(
                       symbol,
-                      style: AppTypography.headlineSm.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+                      style: AppTypography.headlineSm.copyWith(fontSize: 16),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 1),
                     Text(
                       name,
-                      style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
+                      style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -139,16 +138,16 @@ class InstrumentRowTile extends StatelessWidget {
                     const SizedBox(height: 6),
                     InkWell(
                       key: tradeButtonKey ?? ValueKey('trade_btn_$symbol'),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(14),
                       onTap: () {
                         HapticFeedback.lightImpact();
                         onTradeTap!();
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryBrand.withOpacity(0.24),
-                          borderRadius: BorderRadius.circular(10),
+                          color: AppColors.surfaceHigh,
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
                           'TRADE',

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection' show UnmodifiableListView;
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tradeverse_mobile/core/network/api_client.dart';
 import 'package:tradeverse_mobile/core/network/api_exceptions.dart';
 import 'package:tradeverse_mobile/core/network/live_ticker_service.dart';
+import 'package:tradeverse_mobile/core/storage/local_cache.dart';
 import 'package:tradeverse_mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tradeverse_mobile/features/portfolio/presentation/providers/portfolio_provider.dart';
 import 'package:tradeverse_mobile/features/portfolio/domain/portfolio_models.dart';
@@ -163,11 +165,19 @@ List<CandleData> _generateRealisticCandles({
 
 final candleRangeNoticeProvider = StateProvider.family<String?, String>((ref, symbol) => null);
 
-final candlesProvider = FutureProvider.autoDispose.family<List<CandleData>, CandleQuery>((ref, query) async {
+/// Candles saved from an earlier visit, shown until the server answers.
+class CachedCandles extends UnmodifiableListView<CandleData> {
+  CachedCandles(super.source);
+}
+
+List<CandleData> _parseCandles(List<dynamic> list) =>
+    list.map((c) => CandleData.fromJson(c as Map<String, dynamic>)).toList();
+
+final candlesProvider = StreamProvider.autoDispose.family<List<CandleData>, CandleQuery>((ref, query) async* {
   final bool isTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
   if (isTest) {
     final selectedInst = ref.watch(selectedTradeInstrumentProvider);
-    return _generateRealisticCandles(
+    yield _generateRealisticCandles(
       symbol: query.symbol,
       interval: query.interval,
       range: query.range,
@@ -175,17 +185,54 @@ final candlesProvider = FutureProvider.autoDispose.family<List<CandleData>, Cand
           ? selectedInst.price
           : _getDefaultPrice(query.symbol),
     );
+    return;
   }
 
   // Reload once per bar so completed candles appear on charts that are not
   // streamed; ticks only move the newest one.
-  final reloadTimer = Timer(
+  var disposed = false;
+  var reloadTimer = Timer(
     Duration(seconds: _intervalToSeconds(query.interval).clamp(60, 900).toInt()),
     ref.invalidateSelf,
   );
-  ref.onDispose(reloadTimer.cancel);
+  ref.onDispose(() {
+    disposed = true;
+    reloadTimer.cancel();
+  });
 
   final apiClient = ref.watch(apiClientProvider);
+  final cache = ref.watch(localCacheProvider);
+  final cacheKey = 'candles_${query.symbol}_${query.interval}_${query.range}'
+      '_${query.from ?? ''}_${query.to ?? ''}_${query.limit ?? ''}';
+
+  // Request first: reading the saved copy must not delay the fresh one
+  final request = _fetchCandles(apiClient, cache, cacheKey, query, (notice) {
+    if (!disposed) ref.read(candleRangeNoticeProvider(query.symbol).notifier).state = notice;
+  });
+  request.ignore(); // a failure is reported by the await below
+  final cached = await cache.read(cacheKey, maxAge: const Duration(days: 1));
+  if (disposed) return;
+  if (cached != null) yield CachedCandles(_parseCandles(cached.value as List<dynamic>));
+
+  try {
+    yield await request;
+  } catch (_) {
+    if (cached != null && !disposed) {
+      // The saved chart stays up, so nobody will press retry
+      reloadTimer.cancel();
+      reloadTimer = Timer(const Duration(seconds: 10), ref.invalidateSelf);
+    }
+    rethrow;
+  }
+});
+
+Future<List<CandleData>> _fetchCandles(
+  ApiClient apiClient,
+  LocalCache cache,
+  String cacheKey,
+  CandleQuery query,
+  void Function(String? notice) onRangeNotice,
+) async {
   final encodedSymbol = Uri.encodeComponent(query.symbol);
 
   final queryParams = <String, dynamic>{
@@ -205,14 +252,12 @@ final candlesProvider = FutureProvider.autoDispose.family<List<CandleData>, Cand
     );
 
     if (response.statusCode == 200 && response.data?['success'] == true) {
-      if (response.data?['rangeNotice'] != null) {
-        ref.read(candleRangeNoticeProvider(query.symbol).notifier).state = response.data!['rangeNotice'] as String;
-      } else {
-        ref.read(candleRangeNoticeProvider(query.symbol).notifier).state = null;
-      }
+      onRangeNotice(response.data?['rangeNotice'] as String?);
       final list = response.data!['candles'] as List<dynamic>? ?? [];
       if (list.isNotEmpty) {
-        return list.map((c) => CandleData.fromJson(c as Map<String, dynamic>)).toList();
+        final candles = _parseCandles(list);
+        unawaited(cache.write(cacheKey, list));
+        return candles;
       }
     }
   } on ApiException catch (e) {
@@ -228,14 +273,12 @@ final candlesProvider = FutureProvider.autoDispose.family<List<CandleData>, Cand
     );
 
     if (response.statusCode == 200 && response.data?['success'] == true) {
-      if (response.data?['rangeNotice'] != null) {
-        ref.read(candleRangeNoticeProvider(query.symbol).notifier).state = response.data!['rangeNotice'] as String;
-      } else {
-        ref.read(candleRangeNoticeProvider(query.symbol).notifier).state = null;
-      }
+      onRangeNotice(response.data?['rangeNotice'] as String?);
       final list = response.data!['candles'] as List<dynamic>? ?? [];
       if (list.isNotEmpty) {
-        return list.map((c) => CandleData.fromJson(c as Map<String, dynamic>)).toList();
+        final candles = _parseCandles(list);
+        unawaited(cache.write(cacheKey, list));
+        return candles;
       }
     }
   } catch (_) {}
@@ -250,14 +293,14 @@ final candlesProvider = FutureProvider.autoDispose.family<List<CandleData>, Cand
     if (alphaResponse.statusCode == 200 && alphaResponse.data?['success'] == true) {
       final list = alphaResponse.data!['candles'] as List<dynamic>? ?? [];
       if (list.isNotEmpty) {
-        return list.map((c) => CandleData.fromJson(c as Map<String, dynamic>)).toList();
+        return _parseCandles(list);
       }
     }
   } catch (_) {}
 
   // Never draw invented candles: the chart shows an error with a retry instead.
   throw Exception('Live candles for ${query.symbol} are unavailable right now.');
-});
+}
 
 int _intervalToSeconds(String interval) {
   switch (interval) {

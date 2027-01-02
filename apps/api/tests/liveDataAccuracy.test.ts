@@ -5,8 +5,8 @@ import {
   normalizeInterval,
   toBinanceStream,
 } from '../src/modules/market-data/chartStream.service';
-import { clampToSession, isBeforeOpen, usEasternOffset } from '../src/modules/market-data/marketSession';
-import { Batcher, parseYahooMeta, roundPrice } from '../src/modules/market-data/quoteProviders';
+import { isMarketClosed, clampToSession, isBeforeOpen, usEasternOffset } from '../src/modules/market-data/marketSession';
+import { Batcher, parseYahooMeta, roundPrice, withDeadline } from '../src/modules/market-data/quoteProviders';
 import { RealtimeMarketService } from '../src/modules/market-data/realtimeMarket.service';
 import { SocketService } from '../src/services/socket.service';
 
@@ -79,11 +79,73 @@ describe('Live data accuracy', () => {
     expect(parseYahooMeta({ regularMarketPrice: 1 })?.marketClosed).toBe(false);
   });
 
+  it('knows when each exchange is closed', () => {
+    const closed = (exchange: string, now: string, trade: string, latest = trade) =>
+      isMarketClosed(exchange, utc(trade), utc(latest), utc(now));
+
+    // India: Tuesday session, after the bell, weekend
+    expect(closed('NSE', '2026-12-29T06:00:00Z', '2026-12-29T05:59:58Z')).toBe(false);
+    expect(closed('NSE', '2026-12-29T12:03:00Z', '2026-12-29T10:38:12Z')).toBe(true);
+    expect(closed('BSE', '2026-12-26T06:00:00Z', '2026-12-24T10:00:00Z')).toBe(true);
+    // A quiet share on a trading day, then a holiday on which nothing traded
+    expect(closed('NSE', '2026-12-29T06:00:00Z', '2026-12-28T09:00:00Z', '2026-12-29T05:59:00Z')).toBe(false);
+    expect(closed('NSE', '2026-12-25T06:00:00Z', '2026-12-24T10:00:00Z')).toBe(true);
+    // MCX closes at 23:55 IST in the US winter and 23:30 in summer
+    expect(closed('MCX', '2026-12-29T18:20:00Z', '2026-12-29T18:19:00Z')).toBe(false);
+    expect(closed('MCX', '2026-12-29T18:26:00Z', '2026-12-29T18:24:00Z')).toBe(true);
+    expect(closed('MCX', '2026-07-01T18:05:00Z', '2026-07-01T17:59:00Z')).toBe(true);
+    // US: regular hours, last close seen before the open, and real extended-hours trades
+    expect(closed('US', '2026-12-29T15:00:00Z', '2026-12-29T14:59:00Z')).toBe(false);
+    expect(closed('US', '2026-12-29T12:03:00Z', '2026-12-28T21:00:00Z')).toBe(true);
+    expect(closed('US', '2026-12-29T12:03:00Z', '2026-12-29T12:02:00Z')).toBe(false);
+    expect(closed('US', '2026-12-29T21:05:00Z', '2026-12-29T21:00:01Z')).toBe(true);
+    // Crypto never closes
+    expect(closed('CRYPTO', '2026-12-26T06:00:00Z', '2026-12-20T00:00:00Z')).toBe(false);
+  });
+
   it('batches lookups and resolves unknown keys to null', async () => {
     const run = jest.fn(async (keys: string[]) => new Map(keys.filter((k) => k !== 'x').map((k) => [k, k + '!'])));
     const batcher = new Batcher<string>(run, 2, 1);
     expect(await Promise.all(['a', 'b', 'a', 'x'].map((k) => batcher.load(k)))).toEqual(['a!', 'b!', 'a!', null]);
     expect(run.mock.calls.map(([keys]) => keys)).toEqual([['a', 'b'], ['x']]);
+  });
+
+  it('recovers a symbol whose price request never returns', async () => {
+    jest.useFakeTimers();
+    const refresh = jest.spyOn(RealtimeMarketService as any, 'refreshQuote');
+    try {
+      refresh.mockImplementation(() => new Promise(() => undefined));
+      const stuck = RealtimeMarketService.getLiveQuote('STUCKCO');
+      expect(RealtimeMarketService.getLiveQuote('STUCKCO')).toBeInstanceOf(Promise);
+      expect(refresh).toHaveBeenCalledTimes(1); // shared while in flight
+
+      // A screen gives up early, and is told that no real price is known
+      const display = RealtimeMarketService.getDisplayQuote('STUCKCO', 400);
+      await jest.advanceTimersByTimeAsync(400);
+      expect(await display).toBeUndefined();
+
+      await jest.advanceTimersByTimeAsync(15 * 1000);
+      await stuck;
+      refresh.mockResolvedValue({ symbol: 'STUCKCO', price: 7 });
+      expect(await RealtimeMarketService.getLiveQuote('STUCKCO')).toMatchObject({ price: 7 });
+    } finally {
+      refresh.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows the last real price while a refresh is slow', async () => {
+    RealtimeMarketService.applyTick({
+      symbol: 'BTC/USDT', price: 50000, prevClose: 49000, timestamp: Date.now() / 1000,
+    } as any);
+    const live = jest.spyOn(RealtimeMarketService, 'getLiveQuote').mockReturnValue(new Promise(() => undefined));
+    try {
+      expect(await RealtimeMarketService.getDisplayQuote('BTC/USDT', 5)).toMatchObject({ price: 50000, status: 'LIVE' });
+    } finally {
+      live.mockRestore();
+    }
+    expect(await withDeadline(Promise.resolve(1), 50, 2)).toBe(1);
+    await expect(withDeadline(Promise.reject(new Error('x')), 50, 2)).rejects.toThrow('x');
   });
 
   it('never streams simulated prices to a chart and stops at stale trades', async () => {

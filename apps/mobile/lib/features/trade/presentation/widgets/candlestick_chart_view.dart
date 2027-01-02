@@ -302,8 +302,7 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.surfaceContainer,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.borderSubtle),
+          borderRadius: BorderRadius.circular(16),
         ),
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -394,7 +393,6 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
                             decoration: BoxDecoration(
                               color: AppColors.surfaceHighest,
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: AppColors.borderSubtle),
                             ),
                             child: const Icon(
                               Icons.fullscreen,
@@ -759,9 +757,8 @@ class _CandlestickChartViewState extends State<CandlestickChartView> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
-          color: active ? color.withOpacity(0.18) : AppColors.surfaceLowest,
+          color: active ? color.withOpacity(0.18) : AppColors.surfaceHigh,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: active ? color : AppColors.borderSubtle),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

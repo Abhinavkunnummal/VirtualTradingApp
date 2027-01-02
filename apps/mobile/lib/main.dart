@@ -46,7 +46,19 @@ class TradeVerseApp extends ConsumerWidget {
       title: 'TradeVerse AI',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
+      scrollBehavior: const _BouncingScrollBehavior(),
       routerConfig: router,
     );
   }
+}
+
+/// Lists bounce at their ends instead of stretching.
+class _BouncingScrollBehavior extends MaterialScrollBehavior {
+  const _BouncingScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
 }

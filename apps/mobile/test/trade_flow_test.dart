@@ -44,7 +44,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Verify Title & Instrument
-    expect(find.text('Order Ticket & Execution'), findsOneWidget);
+    expect(find.text('Trade'), findsOneWidget);
     expect(find.text('RELIANCE'), findsWidgets);
     expect(find.text('Reliance Industries Ltd.'), findsOneWidget);
 
@@ -61,10 +61,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // 4. Verify Execution Modes
-    expect(find.text('MARKET'), findsOneWidget);
-    expect(find.text('LIMIT'), findsOneWidget);
+    expect(find.text('Market'), findsOneWidget);
+    expect(find.text('Limit'), findsOneWidget);
     expect(find.text('SL'), findsOneWidget);
-    expect(find.text('SL_M'), findsOneWidget);
+    expect(find.text('SL-M'), findsOneWidget);
 
     // 5. Verify Margin Breakdown
     expect(find.text('Required Margin'), findsOneWidget);

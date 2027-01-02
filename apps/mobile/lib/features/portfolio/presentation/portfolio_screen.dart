@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,30 +56,14 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
             padding: EdgeInsets.only(
               left: 20,
               right: 20,
-              top: 20,
+              top: 10,
               bottom: MediaQuery.of(context).viewInsets.bottom + 20,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Add Virtual Practice Funds',
-                        style: AppTypography.headlineSm.copyWith(fontSize: 16),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 20),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                    ),
-                  ],
-                ),
+                SheetHeader(title: 'Add Virtual Practice Funds', onClose: () => Navigator.of(ctx).pop()),
                 const SizedBox(height: 4),
                 Text(
                   'Top up fictional capital in your paper-trading sandbox. No real fiat deposit.',
@@ -93,7 +78,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                   children: [50000.0, 100000.0, 500000.0, 1000000.0].map((amt) {
                     final label = '+₹${(amt / 1000).toStringAsFixed(0)}K';
                     return ActionChip(
-                      backgroundColor: AppColors.surfaceLowest,
+                      backgroundColor: AppColors.surfaceHigh,
                       label: Text(label, style: AppTypography.labelSm.copyWith(color: AppColors.primary)),
                       onPressed: () {
                         HapticFeedback.selectionClick();
@@ -113,8 +98,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                     prefixText: '₹ ',
                     prefixStyle: AppTypography.bodyLg.copyWith(color: AppColors.secondary),
                     filled: true,
-                    fillColor: AppColors.surfaceLowest,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    fillColor: AppColors.surfaceHigh,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -128,7 +112,6 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryBrand,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: () async {
                       HapticFeedback.mediumImpact();
@@ -178,30 +161,14 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
               padding: EdgeInsets.only(
                 left: 20,
                 right: 20,
-                top: 20,
+                top: 10,
                 bottom: MediaQuery.of(context).viewInsets.bottom + 20,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Withdraw Virtual Funds',
-                          style: AppTypography.headlineSm.copyWith(fontSize: 16),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 20),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
-                  ),
+                  SheetHeader(title: 'Withdraw Virtual Funds', onClose: () => Navigator.of(ctx).pop()),
                   const SizedBox(height: 4),
                   Text(
                     'Available Cash: ₹${currentCash.toStringAsFixed(2)}. Virtual withdrawal for realism.',
@@ -221,7 +188,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                           ? 'Max (₹${amt.toStringAsFixed(0)})'
                           : '₹${(amt / 1000).toStringAsFixed(0)}K';
                       return ActionChip(
-                        backgroundColor: AppColors.surfaceLowest,
+                        backgroundColor: AppColors.surfaceHigh,
                         label: Text(label, style: AppTypography.labelSm.copyWith(color: AppColors.primary)),
                         onPressed: () {
                           HapticFeedback.selectionClick();
@@ -253,8 +220,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                       prefixStyle: AppTypography.bodyLg.copyWith(color: AppColors.tertiary),
                       errorText: errorMessage,
                       filled: true,
-                      fillColor: AppColors.surfaceLowest,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      fillColor: AppColors.surfaceHigh,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -267,7 +233,6 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.tertiaryContainer,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: () async {
                         final entered = double.tryParse(amountController.text) ?? 0.0;
@@ -322,20 +287,11 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
             top: false,
             child: Container(
               height: (MediaQuery.of(context).size.height * 0.7).clamp(240.0, MediaQuery.of(context).size.height * 0.85),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Wallet Transaction History', style: AppTypography.headlineSm),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
-                  ),
+                  SheetHeader(title: 'Wallet Transaction History', onClose: () => Navigator.of(ctx).pop()),
                   const SizedBox(height: 10),
                   Expanded(
                     child: txAsync.when(
@@ -347,68 +303,69 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                             message: 'Virtual funds added, withdrawn, or trade realized P&L settlements will be recorded here.',
                           );
                         }
-                        return ListView.separated(
+                        return ListView.builder(
                           physics: const BouncingScrollPhysics(),
                           itemCount: txList.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
                           itemBuilder: (context, index) {
                             final tx = txList[index];
                             final isCredit =
                                 tx.type == 'CAPITAL_TOPUP' || (tx.type == 'SQUARE_OFF' && tx.amount >= 0);
                             final color = isCredit ? AppColors.secondary : AppColors.tertiary;
 
-                            return Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceLowest,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: color.withOpacity(0.12),
-                                      shape: BoxShape.circle,
+                            return GroupedRow(
+                              index: index,
+                              count: txList.length,
+                              color: AppColors.surfaceHigh,
+                              separatorIndent: 60,
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: color.withOpacity(0.12),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        isCredit ? Icons.arrow_downward : Icons.arrow_upward,
+                                        size: 18,
+                                        color: color,
+                                      ),
                                     ),
-                                    child: Icon(
-                                      isCredit ? Icons.arrow_downward : Icons.arrow_upward,
-                                      size: 18,
-                                      color: color,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          tx.description.isNotEmpty ? tx.description : tx.type,
-                                          style: AppTypography.bodyMd.copyWith(fontWeight: FontWeight.w600),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${tx.createdAt.day}/${tx.createdAt.month}/${tx.createdAt.year} ${tx.createdAt.hour.toString().padLeft(2, '0')}:${tx.createdAt.minute.toString().padLeft(2, '0')} • Bal: ₹${tx.balanceAfter.toStringAsFixed(2)}',
-                                          style: AppTypography.labelSm.copyWith(
-                                            color: AppColors.outline,
-                                            fontSize: 11,
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            tx.description.isNotEmpty ? tx.description : tx.type,
+                                            style: AppTypography.bodyMd.copyWith(fontWeight: FontWeight.w600),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${tx.createdAt.day}/${tx.createdAt.month}/${tx.createdAt.year} ${tx.createdAt.hour.toString().padLeft(2, '0')}:${tx.createdAt.minute.toString().padLeft(2, '0')} • Bal: ₹${tx.balanceAfter.toStringAsFixed(2)}',
+                                            style: AppTypography.labelSm.copyWith(
+                                              color: AppColors.outline,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    '${isCredit ? '+' : '-'}₹${tx.amount.abs().toStringAsFixed(2)}',
-                                    style: AppTypography.numericTable.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: color,
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${isCredit ? '+' : '-'}₹${tx.amount.abs().toStringAsFixed(2)}',
+                                      style: AppTypography.numericTable.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: color,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             );
                           },
@@ -427,6 +384,27 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
     );
   }
 
+  static const List<double> _resetOptions = [500000, 1000000, 2500000, 5000000];
+
+  Widget _buildResetOption(BuildContext sheetContext, double amt) {
+    final formatted = '₹${(amt / 100000).toStringAsFixed(0)} Lakh';
+    return ListTile(
+      title: Text(formatted, style: AppTypography.numericTable.copyWith(fontWeight: FontWeight.w600, fontSize: 16)),
+      subtitle: Text('Virtual Currency • No Real Money', style: AppTypography.labelSm),
+      trailing: const Icon(CupertinoIcons.chevron_right, size: 16, color: AppColors.outline),
+      onTap: () async {
+        HapticFeedback.mediumImpact();
+        Navigator.of(sheetContext).pop();
+        final success = await ref.read(portfolioProvider.notifier).resetCapital(amt);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(success ? 'Sandbox balance reset to $formatted' : 'Reset failed. Check connection.')),
+          );
+        }
+      },
+    );
+  }
+
   void _showResetCapitalModal() {
     showModalBottomSheet<void>(
       context: context,
@@ -441,56 +419,27 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
           padding: EdgeInsets.only(
             left: 20,
             right: 20,
-            top: 20,
+            top: 10,
             bottom: MediaQuery.of(context).viewInsets.bottom + 20,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Reset Virtual Sandbox Capital',
-                      style: AppTypography.headlineSm.copyWith(fontSize: 16),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.of(ctx).pop(),
-                  ),
-                ],
-              ),
+              SheetHeader(title: 'Reset Virtual Sandbox Capital', onClose: () => Navigator.of(ctx).pop()),
               const SizedBox(height: 6),
               Text(
                 'Select starting virtual balance for your paper-trading account:',
                 style: AppTypography.bodyMd,
               ),
               const SizedBox(height: 16),
-              ...[500000.0, 1000000.0, 2500000.0, 5000000.0].map((amt) {
-                final formatted = '₹${(amt / 100000).toStringAsFixed(0)} Lakh';
-                return ListTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  tileColor: AppColors.surfaceLowest,
-                  title: Text(formatted, style: AppTypography.numericTable.copyWith(fontWeight: FontWeight.bold)),
-                  subtitle: Text('Virtual Currency • No Real Money', style: AppTypography.labelSm),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.outline),
-                  onTap: () async {
-                    HapticFeedback.mediumImpact();
-                    Navigator.of(ctx).pop();
-                    final success = await ref.read(portfolioProvider.notifier).resetCapital(amt);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(success ? 'Sandbox balance reset to $formatted' : 'Reset failed. Check connection.')),
-                      );
-                    }
-                  },
-                );
-              }),
+              for (final (index, amt) in _resetOptions.indexed)
+                GroupedRow(
+                  index: index,
+                  count: _resetOptions.length,
+                  color: AppColors.surfaceHigh,
+                  child: _buildResetOption(ctx, amt),
+                ),
             ],
           ),
         ),
@@ -506,7 +455,9 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Portfolio & Analytics', style: AppTypography.headlineSm),
+        toolbarHeight: LargeTitle.toolbarHeight,
+        centerTitle: false,
+        title: const LargeTitle('Portfolio'),
         actions: [
           IconButton(
             icon: const Icon(Icons.add_circle_outline),
@@ -522,6 +473,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
       ),
       body: SafeArea(
         top: false,
+        bottom: false,
         child: portfolioAsync.when(
           data: (portfolio) => NestedScrollView(
             headerSliverBuilder: (context, _) => [
@@ -534,7 +486,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _SliverAppBarDelegate(
-                  PillTabBar(
+                  SegmentedTabBar(
                     controller: _tabController,
                     labels: const ['Holdings (Delivery)', 'Positions (Intraday)'],
                   ),
@@ -566,13 +518,13 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
   Widget _buildPortfolioSummary(PortfolioModel portfolio) {
     return Column(
       children: [
-        HeroCard(
+        GroupedCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Total Account Value',
-                style: AppTypography.labelMd.copyWith(color: AppColors.onPrimaryContainer),
+                style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -582,25 +534,27 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
                 alignment: Alignment.centerLeft,
                 child: Text(
                   formatRupees(portfolio.totalPortfolioValue),
-                  style: AppTypography.numericHeadline.copyWith(fontSize: 32, height: 1.2, color: Colors.white),
+                  style: AppTypography.numericHeadline.copyWith(fontSize: 36, height: 1.2, letterSpacing: -1.2),
                 ),
               ),
-              const SizedBox(height: 8),
-              HeroChangePill(
+              const SizedBox(height: 4),
+              ChangeLabel(
                 value: portfolio.totalPnl,
                 text:
                     '${formatRupees(portfolio.totalPnl, signed: true)} (${portfolio.totalPnlPercent.toStringAsFixed(2)}%)',
               ),
               const SizedBox(height: 18),
               _buildAllocationBar(portfolio),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Row(
                 children: [
-                  Expanded(child: HeroMetric(label: 'Cash', value: formatRupees(portfolio.availableCash))),
+                  Expanded(child: SummaryMetric(label: 'Cash', value: formatRupees(portfolio.availableCash))),
                   const SizedBox(width: 12),
-                  Expanded(child: HeroMetric(label: 'Invested', value: formatRupees(portfolio.investedValue))),
+                  Expanded(child: SummaryMetric(label: 'Invested', value: formatRupees(portfolio.investedValue))),
                   const SizedBox(width: 12),
-                  Expanded(child: HeroMetric(label: 'Started with', value: formatRupees(portfolio.startingCapital))),
+                  Expanded(
+                    child: SummaryMetric(label: 'Started with', value: formatRupees(portfolio.startingCapital)),
+                  ),
                 ],
               ),
             ],
@@ -639,22 +593,30 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
           ],
         ),
         const SizedBox(height: 12),
-        _buildLinkRow(
-          icon: Icons.list_alt_rounded,
-          label: 'View Orders & Positions',
-          onTap: () {
-            HapticFeedback.selectionClick();
-            context.push('/orders');
-          },
+        GroupedRow(
+          index: 0,
+          count: 2,
+          separatorIndent: 52,
+          child: LinkRow(
+            icon: CupertinoIcons.doc_text,
+            label: 'View Orders & Positions',
+            onTap: () {
+              HapticFeedback.selectionClick();
+              context.push('/orders');
+            },
+          ),
         ),
-        const SizedBox(height: 8),
-        _buildLinkRow(
-          icon: Icons.receipt_long_outlined,
-          label: 'Transaction History',
-          onTap: () {
-            HapticFeedback.lightImpact();
-            _showTransactionsSheet();
-          },
+        GroupedRow(
+          index: 1,
+          count: 2,
+          child: LinkRow(
+            icon: CupertinoIcons.clock,
+            label: 'Transaction History',
+            onTap: () {
+              HapticFeedback.lightImpact();
+              _showTransactionsSheet();
+            },
+          ),
         ),
       ],
     );
@@ -671,37 +633,8 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
         child: LinearProgressIndicator(
           value: invested,
           minHeight: 8,
-          color: Colors.white,
-          backgroundColor: Colors.white.withOpacity(0.24),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLinkRow({required IconData icon, required String label, required VoidCallback onTap}) {
-    return Material(
-      color: AppColors.surfaceContainer,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Icon(icon, size: 20, color: AppColors.primary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  style: AppTypography.labelMd.copyWith(fontSize: 14),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.outline),
-            ],
-          ),
+          color: AppColors.primary,
+          backgroundColor: AppColors.surfaceHighest,
         ),
       ),
     );
@@ -725,10 +658,9 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 16),
       itemCount: holdings.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final h = holdings[index];
         final symKey = h.symbol.toUpperCase();
@@ -743,79 +675,80 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
         final pnlPct = invested > 0 ? (pnl / invested) * 100 : 0.0;
         final isPos = pnl >= 0;
 
-        return Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainer,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Row(
-            children: [
-              SymbolAvatar(symbol: h.symbol),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      h.symbol,
-                      style: AppTypography.headlineSm.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      showProduct ? '${h.quantity} lots • ${h.product}' : '${h.quantity} lots',
-                      style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Avg $currency${h.averageBuyPrice.toStringAsFixed(2)}',
-                      style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '$currency${currentVal.toStringAsFixed(2)}',
-                        style: AppTypography.numericTable.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+        return GroupedRow(
+          index: index,
+          count: holdings.length,
+          separatorIndent: 68,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                SymbolAvatar(symbol: h.symbol),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        h.symbol,
+                        style: AppTypography.headlineSm.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '${isPos ? '+' : ''}$currency${pnl.toStringAsFixed(2)} (${pnlPct.toStringAsFixed(2)}%)',
-                        style: AppTypography.numericTable.copyWith(
-                          color: isPos ? AppColors.secondary : AppColors.tertiary,
+                      const SizedBox(height: 2),
+                      Text(
+                        showProduct ? '${h.quantity} lots • ${h.product}' : '${h.quantity} lots',
+                        style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Avg $currency${h.averageBuyPrice.toStringAsFixed(2)}',
+                        style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '$currency${currentVal.toStringAsFixed(2)}',
+                          style: AppTypography.numericTable.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'LTP $currency${ltp.toStringAsFixed(2)}',
-                        style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${isPos ? '+' : ''}$currency${pnl.toStringAsFixed(2)} (${pnlPct.toStringAsFixed(2)}%)',
+                          style: AppTypography.numericTable.copyWith(
+                            color: isPos ? AppColors.secondary : AppColors.tertiary,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'LTP $currency${ltp.toStringAsFixed(2)}',
+                          style: AppTypography.bodyMd.copyWith(fontSize: 12, color: AppColors.outline),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -824,7 +757,7 @@ class _PortfolioScreenState extends ConsumerState<PortfolioScreen> with SingleTi
 }
 
 class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
-  final PillTabBar tabBar;
+  final SegmentedTabBar tabBar;
 
   _SliverAppBarDelegate(this.tabBar);
 
