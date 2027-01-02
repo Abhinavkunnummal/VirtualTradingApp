@@ -299,11 +299,16 @@ class OrderConfirmationSheet extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          value,
-          style: AppTypography.bodyMd.copyWith(
-            fontWeight: FontWeight.w600,
-            color: color ?? AppColors.onSurface,
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: AppTypography.bodyMd.copyWith(
+                fontWeight: FontWeight.w600,
+                color: color ?? AppColors.onSurface,
+              ),
+            ),
           ),
         ),
       ],
