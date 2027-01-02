@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +22,13 @@ import 'package:tradeverse_mobile/shared/widgets/instrument_price_column.dart';
 class HomeDashboardScreen extends ConsumerWidget {
   const HomeDashboardScreen({super.key});
 
+  static const List<({String symbol, String name, String exchange, String category, double price})> _trending = [
+    (symbol: 'RELIANCE', name: 'Reliance Industries Ltd.', exchange: 'NSE', category: 'EQUITY', price: 2945.50),
+    (symbol: 'HDFCBANK', name: 'HDFC Bank Limited', exchange: 'NSE', category: 'EQUITY', price: 1720.80),
+    (symbol: 'TCS', name: 'Tata Consultancy Services', exchange: 'NSE', category: 'EQUITY', price: 4120.00),
+    (symbol: 'BTC/USDT', name: 'Bitcoin', exchange: 'CRYPTO', category: 'CRYPTO', price: 77568.00),
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
@@ -29,6 +37,7 @@ class HomeDashboardScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
+        bottom: false,
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
@@ -87,71 +96,25 @@ class HomeDashboardScreen extends ConsumerWidget {
                 ),
               ),
             ),
-            SliverList(
-              delegate: SliverChildListDelegate([
-                _buildInstrumentTile(
-                  ref: ref,
-                  symbol: 'RELIANCE',
-                  name: 'Reliance Industries Ltd.',
-                  exchange: 'NSE',
-                  onTap: () => _navigateToTradeWithSymbol(
-                    context,
-                    ref,
-                    symbol: 'RELIANCE',
-                    name: 'Reliance Industries Ltd.',
-                    exchange: 'NSE',
-                    category: 'EQUITY',
-                    price: 2945.50,
-                  ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    for (final (index, item) in _trending.indexed)
+                      GroupedRow(
+                        index: index,
+                        count: _trending.length,
+                        separatorIndent: 68,
+                        child: _buildInstrumentTile(context, ref, item),
+                      ),
+                  ],
                 ),
-                _buildInstrumentTile(
-                  ref: ref,
-                  symbol: 'HDFCBANK',
-                  name: 'HDFC Bank Limited',
-                  exchange: 'NSE',
-                  onTap: () => _navigateToTradeWithSymbol(
-                    context,
-                    ref,
-                    symbol: 'HDFCBANK',
-                    name: 'HDFC Bank Limited',
-                    exchange: 'NSE',
-                    category: 'EQUITY',
-                    price: 1720.80,
-                  ),
-                ),
-                _buildInstrumentTile(
-                  ref: ref,
-                  symbol: 'TCS',
-                  name: 'Tata Consultancy Services',
-                  exchange: 'NSE',
-                  onTap: () => _navigateToTradeWithSymbol(
-                    context,
-                    ref,
-                    symbol: 'TCS',
-                    name: 'Tata Consultancy Services',
-                    exchange: 'NSE',
-                    category: 'EQUITY',
-                    price: 4120.00,
-                  ),
-                ),
-                _buildInstrumentTile(
-                  ref: ref,
-                  symbol: 'BTC/USD',
-                  name: 'Bitcoin (24/7 Sandbox)',
-                  exchange: 'CRYPTO',
-                  onTap: () => _navigateToTradeWithSymbol(
-                    context,
-                    ref,
-                    symbol: 'BTC/USDT',
-                    name: 'Bitcoin (24/7 Sandbox)',
-                    exchange: 'CRYPTO',
-                    category: 'CRYPTO',
-                    price: 77568.00,
-                  ),
-                ),
-                _buildDisclaimer(),
-              ]),
+              ),
             ),
+            SliverToBoxAdapter(child: _buildDisclaimer()),
+            // Clears the translucent tab bar
+            SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom)),
           ],
         ),
       ),
@@ -161,22 +124,21 @@ class HomeDashboardScreen extends ConsumerWidget {
   Widget _buildHeader(BuildContext context, WidgetRef ref, String? displayName) {
     final unreadCount = ref.watch(unreadNotificationsCountProvider);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          SymbolAvatar(symbol: displayName ?? 'TradeVerse', size: 42),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Paper trading', style: AppTypography.labelSm, maxLines: 1, overflow: TextOverflow.ellipsis),
                 Text(
                   displayName ?? 'TradeVerse AI',
-                  style: AppTypography.headlineSm.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
+                  style: AppTypography.bodyMd.copyWith(color: AppColors.outline, fontWeight: FontWeight.w600),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                 ),
+                const LargeTitle('Summary'),
               ],
             ),
           ),
@@ -186,22 +148,117 @@ class HomeDashboardScreen extends ConsumerWidget {
             icon: Badge(
               isLabelVisible: unreadCount > 0,
               label: Text('$unreadCount'),
-              backgroundColor: AppColors.primaryBrand,
-              textColor: AppColors.onPrimary,
-              child: const Icon(Icons.notifications_none, size: 24, color: AppColors.onSurface),
+              backgroundColor: AppColors.tertiaryContainer,
+              textColor: Colors.white,
+              child: const Icon(Icons.notifications_none, size: 26, color: AppColors.primary),
             ),
           ),
           IconButton(
-            tooltip: 'Logout',
-            icon: const Icon(Icons.logout, size: 22, color: AppColors.outline),
-            onPressed: () async {
-              await ref.read(authProvider.notifier).logout();
-              if (context.mounted) {
-                context.go('/login');
-              }
-            },
+            tooltip: 'Account',
+            onPressed: () => _showAccountSheet(context, ref),
+            icon: SymbolAvatar(symbol: displayName ?? 'TradeVerse', size: 34),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showAccountSheet(BuildContext context, WidgetRef ref) {
+    final user = ref.read(authProvider).user;
+    final email = user?.email ?? '';
+
+    void openFromSheet(BuildContext sheetContext, String route) {
+      Navigator.of(sheetContext).pop();
+      context.push(route);
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SheetHeader(title: 'Account', onClose: () => Navigator.of(ctx).pop()),
+              const SizedBox(height: 12),
+              GroupedRow(
+                index: 0,
+                count: 1,
+                color: AppColors.surfaceHigh,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      SymbolAvatar(symbol: user?.displayName ?? 'TradeVerse', size: 52),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user?.displayName ?? 'TradeVerse AI',
+                              style: AppTypography.headlineSm.copyWith(fontSize: 17),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              email.isNotEmpty ? email : 'Paper trading',
+                              style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              GroupedRow(
+                index: 0,
+                count: 2,
+                color: AppColors.surfaceHigh,
+                separatorIndent: 52,
+                child: LinkRow(
+                  icon: CupertinoIcons.doc_text,
+                  label: 'Orders & Positions',
+                  onTap: () => openFromSheet(ctx, '/orders'),
+                ),
+              ),
+              GroupedRow(
+                index: 1,
+                count: 2,
+                color: AppColors.surfaceHigh,
+                child: LinkRow(
+                  icon: CupertinoIcons.book,
+                  label: 'Learn',
+                  onTap: () => openFromSheet(ctx, '/learn'),
+                ),
+              ),
+              const SizedBox(height: 20),
+              GroupedRow(
+                index: 0,
+                count: 1,
+                color: AppColors.surfaceHigh,
+                child: LinkRow(
+                  icon: Icons.logout,
+                  label: 'Log Out',
+                  color: AppColors.tertiary,
+                  showChevron: false,
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    await ref.read(authProvider.notifier).logout();
+                    if (context.mounted) context.go('/login');
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -222,20 +279,20 @@ class HomeDashboardScreen extends ConsumerWidget {
       height: 200,
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(GroupedCard.radius),
       ),
       child: child,
     );
   }
 
   Widget _buildPortfolioCard(PortfolioModel portfolio) {
-    return HeroCard(
+    return GroupedCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Virtual Capital (Simulated)',
-            style: AppTypography.labelMd.copyWith(color: AppColors.onPrimaryContainer),
+            style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -245,23 +302,23 @@ class HomeDashboardScreen extends ConsumerWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               formatRupees(portfolio.totalPortfolioValue),
-              style: AppTypography.numericHeadline.copyWith(fontSize: 32, height: 1.2, color: Colors.white),
+              style: AppTypography.numericHeadline.copyWith(fontSize: 36, height: 1.2, letterSpacing: -1.2),
             ),
           ),
-          const SizedBox(height: 8),
-          HeroChangePill(
+          const SizedBox(height: 4),
+          ChangeLabel(
             value: portfolio.totalPnl,
             text: '${formatRupees(portfolio.totalPnl, signed: true)} (${portfolio.totalPnlPercent.toStringAsFixed(2)}%)',
           ),
-          const SizedBox(height: 18),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider()),
           Row(
             children: [
               Expanded(
-                child: HeroMetric(label: 'Cash available', value: formatRupees(portfolio.availableCash)),
+                child: SummaryMetric(label: 'Cash available', value: formatRupees(portfolio.availableCash)),
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: HeroMetric(label: 'Invested', value: formatRupees(portfolio.investedValue)),
+                child: SummaryMetric(label: 'Invested', value: formatRupees(portfolio.investedValue)),
               ),
             ],
           ),
@@ -274,23 +331,23 @@ class HomeDashboardScreen extends ConsumerWidget {
     return Row(
       children: [
         _QuickActionButton(
-          icon: Icons.add_rounded,
+          icon: CupertinoIcons.plus,
           label: 'Add Cash',
           onTap: () => context.go('/portfolio'),
         ),
         _QuickActionButton(
-          icon: Icons.receipt_long_outlined,
+          icon: CupertinoIcons.doc_text,
           label: 'Orders',
           onTap: () => context.push('/orders'),
         ),
         _QuickActionButton(
-          icon: Icons.bookmark_border_rounded,
-          label: 'Watchlist',
+          icon: CupertinoIcons.search,
+          label: 'Find',
           onTap: () => context.go('/markets'),
         ),
         _QuickActionButton(
-          icon: Icons.school_outlined,
-          label: 'Learn AI',
+          icon: CupertinoIcons.book,
+          label: 'Learn',
           onTap: () => context.push('/learn'),
         ),
       ],
@@ -354,9 +411,9 @@ class HomeDashboardScreen extends ConsumerWidget {
 
           return Material(
             color: AppColors.surfaceContainer,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(GroupedCard.radius),
             child: InkWell(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(GroupedCard.radius),
               onTap: () => _navigateToTradeWithSymbol(
                 context,
                 ref,
@@ -376,7 +433,7 @@ class HomeDashboardScreen extends ConsumerWidget {
                     children: [
                       Text(
                         sym,
-                        style: AppTypography.labelMd.copyWith(color: AppColors.onSurfaceVariant),
+                        style: AppTypography.labelMd.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -403,36 +460,33 @@ class HomeDashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildInstrumentTile({
-    required WidgetRef ref,
-    required String symbol,
-    required String name,
-    required String exchange,
-    required VoidCallback onTap,
-  }) {
-    final live = ref.watch(liveQuoteForSymbolProvider(symbol == 'BTC/USD' ? 'BTC/USDT' : symbol));
-    final isCrypto = exchange == 'CRYPTO' || symbol.contains('/');
-    final currency = isCrypto || exchange == 'US' ? '\$' : '₹';
-    final displayPrice = (live != null && live.price > 0) ? live.price : 0.0;
-    final displayChange = live != null ? live.change : 0.0;
-    final displayChangePct = live != null ? live.changePercent : 0.0;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: InstrumentRowTile(
-        key: ValueKey('watchlist_tile_$symbol'),
-        symbol: symbol,
-        name: name,
-        exchange: exchange,
-        category: isCrypto ? 'CRYPTO' : (exchange == 'US' ? 'US' : 'EQUITY'),
-        price: displayPrice,
-        change: displayChange,
-        changePercent: displayChangePct,
-        currency: currency,
-        showSparkline: false,
-        showTradeButton: false,
-        showContractDetails: false,
-        onTap: onTap,
+  Widget _buildInstrumentTile(
+    BuildContext context,
+    WidgetRef ref,
+    ({String symbol, String name, String exchange, String category, double price}) item,
+  ) {
+    final live = ref.watch(liveQuoteForSymbolProvider(item.symbol));
+    return InstrumentRowTile(
+      key: ValueKey('watchlist_tile_${item.symbol}'),
+      symbol: item.symbol,
+      name: item.name,
+      exchange: item.exchange,
+      category: item.category,
+      price: live?.price ?? 0.0,
+      change: live?.change ?? 0.0,
+      changePercent: live?.changePercent ?? 0.0,
+      currency: item.category == 'CRYPTO' ? '\$' : '₹',
+      showSparkline: false,
+      showTradeButton: false,
+      showContractDetails: false,
+      onTap: () => _navigateToTradeWithSymbol(
+        context,
+        ref,
+        symbol: item.symbol,
+        name: item.name,
+        exchange: item.exchange,
+        category: item.category,
+        price: item.price,
       ),
     );
   }
@@ -453,27 +507,20 @@ class HomeDashboardScreen extends ConsumerWidget {
             top: false,
             child: Container(
               height: (MediaQuery.of(context).size.height * 0.75).clamp(240.0, MediaQuery.of(context).size.height * 0.85),
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
               child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.notifications, color: AppColors.primaryBrand, size: 20),
-                        const SizedBox(width: 8),
-                        Text('Notifications', style: AppTypography.headlineSm),
-                      ],
-                    ),
-                    TextButton(
-                      onPressed: () => ref.read(notificationsProvider.notifier).markAllAsRead(),
-                      child: Text('Mark all as read', style: AppTypography.labelSm.copyWith(color: AppColors.primary)),
-                    ),
-                  ],
+                SheetHeader(title: 'Notifications', onClose: () => Navigator.of(ctx).pop()),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: () => ref.read(notificationsProvider.notifier).markAllAsRead(),
+                    child: const Text('Mark all as read'),
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 4),
                 Expanded(
                   child: notifsAsync.when(
                     data: (items) {
@@ -516,7 +563,7 @@ class HomeDashboardScreen extends ConsumerWidget {
                           }
 
                           return InkWell(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(14),
                             onTap: () {
                               if (!n.read) {
                                 ref.read(notificationsProvider.notifier).markAsRead(n.id);
@@ -525,11 +572,8 @@ class HomeDashboardScreen extends ConsumerWidget {
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: n.read ? AppColors.surfaceLowest : AppColors.surfaceHighest.withOpacity(0.4),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: n.read ? AppColors.borderSubtle : AppColors.primaryBrand.withOpacity(0.4),
-                                ),
+                                color: AppColors.surfaceHigh,
+                                borderRadius: BorderRadius.circular(14),
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -543,15 +587,14 @@ class HomeDashboardScreen extends ConsumerWidget {
                                         Text(
                                           n.title,
                                           style: AppTypography.bodyLg.copyWith(
-                                            fontSize: 13,
-                                            fontWeight: n.read ? FontWeight.w500 : FontWeight.bold,
+                                            fontSize: 15,
+                                            fontWeight: n.read ? FontWeight.w500 : FontWeight.w600,
                                           ),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
                                           n.message,
                                           style: AppTypography.bodyMd.copyWith(
-                                            fontSize: 11,
                                             color: AppColors.onSurfaceVariant,
                                           ),
                                         ),
@@ -611,11 +654,11 @@ class _QuickActionButton extends StatelessWidget {
           child: Column(
             children: [
               Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceHigh,
-                  borderRadius: BorderRadius.circular(17),
+                width: 52,
+                height: 52,
+                decoration: const BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  shape: BoxShape.circle,
                 ),
                 child: Icon(icon, size: 22, color: AppColors.primary),
               ),

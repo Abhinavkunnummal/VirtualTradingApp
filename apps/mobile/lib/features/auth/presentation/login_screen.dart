@@ -80,9 +80,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.errorContainer.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.errorContainer),
+                        color: AppColors.error.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,7 +173,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryBrand,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: authState.isLoading ? null : _handleLogin,
                       child: authState.isLoading
@@ -183,7 +181,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
-                          : Text('Log In to Account', style: AppTypography.headlineSm.copyWith(fontSize: 15)),
+                          : Text('Log In to Account', style: AppTypography.headlineSm),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -193,8 +191,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     height: 54,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.outlineVariant),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: _handleDemoMode,
                       child: Row(
@@ -228,7 +224,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           'Register now',
                           style: AppTypography.bodyMd.copyWith(
                             color: AppColors.primary,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),

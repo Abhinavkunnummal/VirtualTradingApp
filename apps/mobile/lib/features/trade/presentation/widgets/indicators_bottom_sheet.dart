@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -77,10 +78,10 @@ class _IndicatorsBottomSheetState extends State<IndicatorsBottomSheet> {
               Center(
                 child: Container(
                   width: 36,
-                  height: 4,
+                  height: 5,
                   decoration: BoxDecoration(
-                    color: AppColors.outline.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(2),
+                    color: AppColors.segmentThumb,
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
               ),
@@ -144,13 +145,8 @@ class _IndicatorsBottomSheetState extends State<IndicatorsBottomSheet> {
                 return Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.tvCardBg,
+                    color: AppColors.surfaceHigh,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: ind.isEnabled
-                          ? color.withOpacity(0.4)
-                          : AppColors.tvBorder,
-                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,9 +175,9 @@ class _IndicatorsBottomSheetState extends State<IndicatorsBottomSheet> {
                               ),
                             ),
                           ),
-                          Switch(
+                          CupertinoSwitch(
                             value: ind.isEnabled,
-                            activeColor: color,
+                            activeTrackColor: AppColors.secondary,
                             onChanged: (val) {
                               _updateIndicator(index, ind.copyWith(isEnabled: val));
                             },
@@ -282,7 +278,6 @@ class _IndicatorsBottomSheetState extends State<IndicatorsBottomSheet> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryBrand,
                 foregroundColor: Colors.white,
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
               ),
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Apply & Close', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -322,7 +317,7 @@ class _IndicatorsBottomSheetState extends State<IndicatorsBottomSheet> {
             thumbShape: RoundSliderThumbShape(enabledThumbRadius: 6),
             overlayShape: RoundSliderOverlayShape(overlayRadius: 12),
             activeTrackColor: AppColors.zerodhaBlue,
-            inactiveTrackColor: AppColors.tvBorder,
+            inactiveTrackColor: AppColors.outlineVariant,
             thumbColor: AppColors.zerodhaBlue,
           ),
           child: Slider(

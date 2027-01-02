@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,39 +102,11 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
       child: Scaffold(
         backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text('Markets & Discovery'),
-        ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.secondaryContainer.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: AppColors.secondary.withOpacity(0.4)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.shield_outlined, size: 12, color: AppColors.secondary),
-                const SizedBox(width: 4),
-                Text(
-                  'SIMULATED',
-                  style: AppTypography.labelSm.copyWith(
-                    color: AppColors.secondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        toolbarHeight: LargeTitle.toolbarHeight,
+        centerTitle: false,
+        title: const LargeTitle('Markets'),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(116),
+          preferredSize: const Size.fromHeight(112),
           child: Column(
             children: [
               // 250ms Debounced Search Bar
@@ -144,7 +117,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                   onChanged: _onSearchChanged,
                   decoration: InputDecoration(
                     hintText: 'Search 500+ NSE, BSE, Crypto, US, ETFs...',
-                    prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.outline),
+                    prefixIcon: const Icon(CupertinoIcons.search, size: 20, color: AppColors.outline),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear, size: 18),
@@ -161,7 +134,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                 ),
               ),
               // Main Navigation Tabs (Discovery vs News)
-              PillTabBar(
+              SegmentedTabBar(
                 controller: _tabController,
                 labels: const ['All Assets', 'Live News Feed'],
               ),
@@ -171,6 +144,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
       ),
       body: SafeArea(
         top: false,
+        bottom: false,
         child: TabBarView(
           controller: _tabController,
           children: [
@@ -204,12 +178,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.warning.withOpacity(0.12),
-              border: const Border(
-                bottom: BorderSide(color: AppColors.warning, width: 1),
-              ),
-            ),
+            color: AppColors.warning.withOpacity(0.12),
             child: Row(
               children: [
                 const Icon(Icons.cloud_off_rounded, size: 16, color: AppColors.warning),
@@ -243,8 +212,8 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                   filter,
                   style: AppTypography.labelSm.copyWith(
                     color: isSelected ? AppColors.onPrimary : AppColors.onSurfaceVariant,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    fontSize: 11,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    fontSize: 13,
                   ),
                 ),
                 selected: isSelected,
@@ -367,10 +336,9 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
         ref.invalidate(marketOverviewProvider);
         ref.invalidate(instrumentSearchResultsProvider);
       },
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: ListView.builder(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 16),
         itemCount: instruments.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           final item = instruments[index];
           final currency = item.currency == 'USD' || item.category == 'US' || item.category == 'CRYPTO' ? '\$' : '₹';
@@ -380,33 +348,38 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
           final displayChange = live != null ? live.change : item.change;
           final displayPct = live != null ? live.changePercent : item.changePercent;
 
-          return InstrumentRowTile(
-            key: ValueKey('market_tile_${item.symbol}'),
-            symbol: item.symbol,
-            name: item.name,
-            exchange: item.exchange,
-            category: item.category,
-            price: displayPrice,
-            change: displayChange,
-            changePercent: displayPct,
-            lotSize: item.lotSize,
-            tickSize: item.tickSize,
-            currency: currency,
-            showSparkline: false,
-            showTradeButton: true,
-            tradeButtonKey: ValueKey('order_btn_${item.symbol}'),
-            onTap: () {
-              ref.read(liveQuotesProvider.notifier).trackSymbol(item.symbol);
-              ref.read(selectedTradeInstrumentProvider.notifier).state = item;
-              ref.read(recentSearchesProvider.notifier).addSearch(item.symbol);
-              context.push('/tradingview-pro');
-            },
-            onTradeTap: () {
-              ref.read(liveQuotesProvider.notifier).trackSymbol(item.symbol);
-              ref.read(selectedTradeInstrumentProvider.notifier).state = item;
-              ref.read(recentSearchesProvider.notifier).addSearch(item.symbol);
-              context.go('/trade');
-            },
+          return GroupedRow(
+            index: index,
+            count: instruments.length,
+            separatorIndent: 68,
+            child: InstrumentRowTile(
+              key: ValueKey('market_tile_${item.symbol}'),
+              symbol: item.symbol,
+              name: item.name,
+              exchange: item.exchange,
+              category: item.category,
+              price: displayPrice,
+              change: displayChange,
+              changePercent: displayPct,
+              lotSize: item.lotSize,
+              tickSize: item.tickSize,
+              currency: currency,
+              showSparkline: false,
+              showTradeButton: true,
+              tradeButtonKey: ValueKey('order_btn_${item.symbol}'),
+              onTap: () {
+                ref.read(liveQuotesProvider.notifier).trackSymbol(item.symbol);
+                ref.read(selectedTradeInstrumentProvider.notifier).state = item;
+                ref.read(recentSearchesProvider.notifier).addSearch(item.symbol);
+                context.push('/tradingview-pro');
+              },
+              onTradeTap: () {
+                ref.read(liveQuotesProvider.notifier).trackSymbol(item.symbol);
+                ref.read(selectedTradeInstrumentProvider.notifier).state = item;
+                ref.read(recentSearchesProvider.notifier).addSearch(item.symbol);
+                context.go('/trade');
+              },
+            ),
           );
         },
       ),
@@ -459,8 +432,8 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                   cat['label']!,
                   style: AppTypography.labelSm.copyWith(
                     color: isSelected ? AppColors.onPrimary : AppColors.onSurfaceVariant,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    fontSize: 11,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    fontSize: 13,
                   ),
                 ),
                 selected: isSelected,
@@ -493,7 +466,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
                   ref.invalidate(newsProvider);
                 },
                 child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 16),
                   itemCount: articles.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
@@ -548,7 +521,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> with SingleTicker
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(GroupedCard.radius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

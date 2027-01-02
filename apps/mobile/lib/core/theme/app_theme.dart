@@ -4,13 +4,22 @@ import 'app_typography.dart';
 
 class AppTheme {
   static TextStyle get _buttonText =>
-      AppTypography.labelMd.copyWith(fontSize: 14, fontWeight: FontWeight.w700);
+      AppTypography.labelMd.copyWith(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2);
 
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.background,
+      // Rows dim while pressed instead of rippling, and pushed screens slide in and can be swiped back.
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.white.withOpacity(0.08),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       colorScheme: const ColorScheme(
         brightness: Brightness.dark,
         primary: AppColors.primary,
@@ -40,15 +49,16 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         elevation: 0,
-        centerTitle: false,
-        titleTextStyle: AppTypography.headlineMd,
-        iconTheme: const IconThemeData(color: AppColors.onSurface),
+        centerTitle: true,
+        titleTextStyle: AppTypography.headlineSm,
+        iconTheme: const IconThemeData(color: AppColors.primary),
+        actionsIconTheme: const IconThemeData(color: AppColors.primary),
       ),
       cardTheme: CardTheme(
         color: AppColors.surfaceContainer,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
         ),
         margin: EdgeInsets.zero,
       ),
@@ -69,23 +79,23 @@ class AppTheme {
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderSubtle,
-        thickness: 1,
-        space: 1,
+        thickness: 0.5,
+        space: 0.5,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceHigh,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
         labelStyle: AppTypography.bodyMd,
@@ -99,15 +109,16 @@ class AppTheme {
           disabledForegroundColor: AppColors.outline,
           elevation: 0,
           textStyle: _buttonText,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.onSurface,
-          side: const BorderSide(color: AppColors.outlineVariant),
+          foregroundColor: AppColors.primary,
+          backgroundColor: AppColors.surfaceContainer,
+          side: BorderSide.none,
           textStyle: _buttonText,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -128,6 +139,8 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.surfaceHighest,
         contentTextStyle: AppTypography.bodyMd.copyWith(color: AppColors.onSurface),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }

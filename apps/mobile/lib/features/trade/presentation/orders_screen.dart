@@ -146,7 +146,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
         backgroundColor: AppColors.background,
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.onSurface),
+            icon: const Icon(Icons.arrow_back_ios_new, size: 20),
             onPressed: () => context.pop(),
           ),
           title: Text('Orders & Positions', style: AppTypography.headlineSm),
@@ -163,7 +163,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
             },
           ),
         ],
-        bottom: PillTabBar(
+        bottom: SegmentedTabBar(
           controller: _tabController,
           labels: ['Positions (${holdings.length})', 'Orders', 'History'],
         ),
@@ -213,7 +213,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(GroupedCard.radius),
       ),
       child: Column(
         children: [
@@ -347,7 +347,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
         return Container(
           decoration: BoxDecoration(
             color: AppColors.surfaceContainer,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(GroupedCard.radius),
           ),
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -510,7 +510,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
                     label: const Text('View chart'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.primary),
+                      backgroundColor: AppColors.surfaceHigh,
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       visualDensity: VisualDensity.compact,
                     ),
@@ -604,10 +604,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
                 );
               }
 
-              return ListView.separated(
+              return ListView.builder(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 itemCount: filtered.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, idx) {
                   final order = filtered[idx];
                   final isBuy = (order['side'] as String? ?? 'BUY') == 'BUY';
@@ -616,98 +615,98 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
                   final price = (order['averagePrice'] as num?)?.toDouble() ?? (order['limitPrice'] as num?)?.toDouble() ?? 0.0;
                   final orderId = order['id'] as String? ?? '';
 
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceContainer,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 6,
-                                runSpacing: 2,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: (isBuy ? AppColors.secondary : AppColors.tertiary).withOpacity(0.15),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      isBuy ? 'BUY' : 'SELL',
-                                      style: AppTypography.labelSm.copyWith(
-                                        color: isBuy ? AppColors.secondary : AppColors.tertiary,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 10,
+                  return GroupedRow(
+                    index: idx,
+                    count: filtered.length,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 6,
+                                  runSpacing: 2,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: (isBuy ? AppColors.secondary : AppColors.tertiary).withOpacity(0.15),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        isBuy ? 'BUY' : 'SELL',
+                                        style: AppTypography.labelSm.copyWith(
+                                          color: isBuy ? AppColors.secondary : AppColors.tertiary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 10,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  Text(
-                                    order['symbol'] as String? ?? '',
-                                    style: AppTypography.bodyMd.copyWith(fontWeight: FontWeight.bold),
-                                  ),
-                                  Text(
-                                    '${order['product'] ?? 'CNC'} • ${order['orderType'] ?? 'MARKET'}',
-                                    style: AppTypography.labelSm.copyWith(color: AppColors.outline, fontSize: 10),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Qty: ${order['quantity']} @ ₹${price.toStringAsFixed(2)}',
-                                style: AppTypography.labelSm.copyWith(color: AppColors.onSurfaceVariant),
-                              ),
-                            ],
+                                    Text(
+                                      order['symbol'] as String? ?? '',
+                                      style: AppTypography.bodyMd.copyWith(fontWeight: FontWeight.bold),
+                                    ),
+                                    Text(
+                                      '${order['product'] ?? 'CNC'} • ${order['orderType'] ?? 'MARKET'}',
+                                      style: AppTypography.labelSm.copyWith(color: AppColors.outline, fontSize: 10),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Qty: ${order['quantity']} @ ₹${price.toStringAsFixed(2)}',
+                                  style: AppTypography.labelSm.copyWith(color: AppColors.onSurfaceVariant),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: isPending
-                                    ? AppColors.warning.withOpacity(0.15)
-                                    : (status == 'FILLED' ? AppColors.secondary.withOpacity(0.15) : AppColors.outline.withOpacity(0.15)),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                status,
-                                style: AppTypography.labelSm.copyWith(
+                          const SizedBox(width: 8),
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
                                   color: isPending
-                                      ? AppColors.warning
-                                      : (status == 'FILLED' ? AppColors.secondary : AppColors.outline),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 10,
+                                      ? AppColors.warning.withOpacity(0.15)
+                                      : (status == 'FILLED' ? AppColors.secondary.withOpacity(0.15) : AppColors.outline.withOpacity(0.15)),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  status,
+                                  style: AppTypography.labelSm.copyWith(
+                                    color: isPending
+                                        ? AppColors.warning
+                                        : (status == 'FILLED' ? AppColors.secondary : AppColors.outline),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 10,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (isPending) ...[
-                              const SizedBox(width: 8),
-                              IconButton(
-                                key: ValueKey('cancel_order_$orderId'),
-                                icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.tertiary),
-                                tooltip: 'Cancel Order',
-                                onPressed: () async {
-                                  HapticFeedback.mediumImpact();
-                                  final ok = await ref.read(submitOrderProvider).cancelOrder(orderId);
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(ok ? 'Order cancelled successfully.' : 'Failed to cancel.')),
-                                  );
-                                },
-                              ),
+                              if (isPending) ...[
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  key: ValueKey('cancel_order_$orderId'),
+                                  icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.tertiary),
+                                  tooltip: 'Cancel Order',
+                                  onPressed: () async {
+                                    HapticFeedback.mediumImpact();
+                                    final ok = await ref.read(submitOrderProvider).cancelOrder(orderId);
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(ok ? 'Order cancelled successfully.' : 'Failed to cancel.')),
+                                    );
+                                  },
+                                ),
+                              ],
                             ],
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 },
@@ -739,83 +738,82 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
           );
         }
 
-        return ListView.separated(
+        return ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           itemCount: trades.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
           itemBuilder: (context, idx) {
             final trade = trades[idx];
             final isPos = trade.realizedPnl >= 0;
 
-            return Container(
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainer,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            return GroupedRow(
+              index: idx,
+              count: trades.length,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 2,
+                            children: [
+                              Text(
+                                trade.symbol,
+                                style: AppTypography.bodyMd.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceHigh,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '${trade.product} • ${trade.side}',
+                                  style: AppTypography.labelSm.copyWith(fontSize: 9, color: AppColors.outline),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Qty: ${trade.quantity} | Buy: ₹${trade.entryPrice.toStringAsFixed(2)} → Exit: ₹${trade.exitPrice.toStringAsFixed(2)}',
+                              style: AppTypography.labelSm.copyWith(color: AppColors.onSurfaceVariant, fontSize: 11),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 6,
-                          runSpacing: 2,
-                          children: [
-                            Text(
-                              trade.symbol,
-                              style: AppTypography.bodyMd.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceHigh,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                '${trade.product} • ${trade.side}',
-                                style: AppTypography.labelSm.copyWith(fontSize: 9, color: AppColors.outline),
-                              ),
-                            ),
-                          ],
+                        Text(
+                          '${isPos ? '+' : ''}₹${trade.realizedPnl.toStringAsFixed(2)}',
+                          style: AppTypography.numericTable.copyWith(
+                            color: isPos ? AppColors.secondary : AppColors.tertiary,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
                         ),
-                        const SizedBox(height: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Qty: ${trade.quantity} | Buy: ₹${trade.entryPrice.toStringAsFixed(2)} → Exit: ₹${trade.exitPrice.toStringAsFixed(2)}',
-                            style: AppTypography.labelSm.copyWith(color: AppColors.onSurfaceVariant, fontSize: 11),
+                        Text(
+                          '${isPos ? '+' : ''}${trade.realizedPnlPercent.toStringAsFixed(2)}%',
+                          style: AppTypography.labelSm.copyWith(
+                            color: isPos ? AppColors.secondary : AppColors.tertiary,
+                            fontSize: 10,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${isPos ? '+' : ''}₹${trade.realizedPnl.toStringAsFixed(2)}',
-                        style: AppTypography.numericTable.copyWith(
-                          color: isPos ? AppColors.secondary : AppColors.tertiary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      Text(
-                        '${isPos ? '+' : ''}${trade.realizedPnlPercent.toStringAsFixed(2)}%',
-                        style: AppTypography.labelSm.copyWith(
-                          color: isPos ? AppColors.secondary : AppColors.tertiary,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
@@ -878,7 +876,7 @@ class _SquareOffModalState extends State<_SquareOffModal> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 16,
+        top: 10,
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: SafeArea(
@@ -888,19 +886,11 @@ class _SquareOffModalState extends State<_SquareOffModal> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Square Off: ${widget.holding.symbol}',
-                    style: AppTypography.headlineSm.copyWith(fontSize: 16),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
+              SheetHeader(
+                title: 'Square Off: ${widget.holding.symbol}',
+                onClose: () => Navigator.of(context).pop(),
               ),
+              const SizedBox(height: 4),
               Text(
                 'Available Position: ${widget.holding.quantity} shares @ ₹${widget.holding.averageBuyPrice.toStringAsFixed(2)}',
                 style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
@@ -908,36 +898,11 @@ class _SquareOffModalState extends State<_SquareOffModal> {
               const SizedBox(height: 16),
 
               // Order Type Toggle
-              Row(
-                children: [
-                  Expanded(
-                    child: ChoiceChip(
-                      label: const Center(child: Text('Market Exit')),
-                      labelStyle: AppTypography.labelMd.copyWith(
-                        color: _orderType == 'MARKET' ? AppColors.onPrimary : AppColors.onSurfaceVariant,
-                      ),
-                      selected: _orderType == 'MARKET',
-                      selectedColor: AppColors.primaryBrand,
-                      onSelected: (val) {
-                        if (val) setState(() => _orderType = 'MARKET');
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ChoiceChip(
-                      label: const Center(child: Text('Limit Exit')),
-                      labelStyle: AppTypography.labelMd.copyWith(
-                        color: _orderType == 'LIMIT' ? AppColors.onPrimary : AppColors.onSurfaceVariant,
-                      ),
-                      selected: _orderType == 'LIMIT',
-                      selectedColor: AppColors.primaryBrand,
-                      onSelected: (val) {
-                        if (val) setState(() => _orderType = 'LIMIT');
-                      },
-                    ),
-                  ),
-                ],
+              SegmentedPicker<String>(
+                options: const {'MARKET': 'Market Exit', 'LIMIT': 'Limit Exit'},
+                selected: _orderType,
+                trackColor: AppColors.surfaceHigh,
+                onChanged: (type) => setState(() => _orderType = type),
               ),
               const SizedBox(height: 14),
 
@@ -981,7 +946,7 @@ class _SquareOffModalState extends State<_SquareOffModal> {
                   decoration: InputDecoration(
                     labelText: 'Limit Exit Price (₹)',
                     filled: true,
-                    fillColor: AppColors.surfaceLowest,
+                    fillColor: AppColors.surfaceHigh,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onChanged: (_) => setState(() {}),
@@ -994,7 +959,7 @@ class _SquareOffModalState extends State<_SquareOffModal> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLowest,
+                  color: AppColors.surfaceHigh,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(

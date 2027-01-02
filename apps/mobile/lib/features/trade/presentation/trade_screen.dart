@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -221,20 +222,11 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             child: SizedBox(
               height: (MediaQuery.of(context).size.height * 0.75).clamp(200.0, MediaQuery.of(context).size.height * 0.85),
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Simulated Order Book', style: AppTypography.headlineSm),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.of(ctx).pop(),
-                        ),
-                      ],
-                    ),
+                    SheetHeader(title: 'Simulated Order Book', onClose: () => Navigator.of(ctx).pop()),
                     const SizedBox(height: 8),
                     Expanded(
                       child: historyAsync.when(
@@ -272,11 +264,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                           return Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.surfaceLowest,
+                              color: AppColors.surfaceHigh,
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: (isBuy ? AppColors.secondary : AppColors.tertiary).withOpacity(0.3),
-                              ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -413,7 +402,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   padding: EdgeInsets.only(
                     left: 16,
                     right: 16,
-                    top: 16,
+                    top: 10,
                     bottom: keyboardInset + 16,
                   ),
                   child: SizedBox(
@@ -421,27 +410,13 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Select Instrument', style: AppTypography.headlineSm),
-                          IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () => Navigator.of(ctx).pop(),
-                          ),
-                        ],
-                      ),
+                      SheetHeader(title: 'Select Instrument', onClose: () => Navigator.of(ctx).pop()),
                       const SizedBox(height: 8),
                       TextField(
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           hintText: 'Search stock, crypto, commodity...',
-                          prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.outline),
-                          filled: true,
-                          fillColor: AppColors.surfaceLowest,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(color: AppColors.borderSubtle),
-                          ),
+                          prefixIcon: Icon(Icons.search, size: 20, color: AppColors.outline),
+                          fillColor: AppColors.surfaceHigh,
                         ),
                         onChanged: (val) {
                           setModalState(() {
@@ -468,61 +443,68 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                               );
                             }
 
-                            return ListView.separated(
+                            return ListView.builder(
                               itemCount: filtered.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 6),
                               itemBuilder: (context, index) {
                                 final inst = filtered[index];
                                 final currency = inst.category == 'US' || inst.category == 'CRYPTO' ? '\$' : '₹';
 
-                                return ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                                  tileColor: AppColors.surfaceLowest,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  onTap: () {
-                                    ref.read(selectedTradeInstrumentProvider.notifier).state = inst;
-                                    final isCrypto = inst.category == 'CRYPTO' || inst.symbol.contains('/');
-                                    final isIndexOrCommodity = inst.category == 'INDEX' || inst.category == 'COMMODITY' || inst.exchange == 'MCX' || inst.lotSize > 1;
-                                    final isMF = inst.category == 'MUTUAL_FUND' || inst.exchange == 'AMFI';
-                                    setState(() {
-                                      _customPrice = null;
-                                      if (isCrypto) {
-                                        _quantity = 0.1;
-                                      } else if (isIndexOrCommodity) {
-                                        _quantity = inst.lotSize.toDouble();
-                                      } else if (isMF) {
-                                        _quantity = (500.0 / (inst.price > 0 ? inst.price : 100.0)).ceilToDouble();
-                                      } else {
-                                        _quantity = 10.0;
-                                      }
-                                    });
-                                    Navigator.of(ctx).pop();
-                                  },
-                                  title: Row(
-                                    children: [
-                                      Text(inst.symbol, style: AppTypography.headlineSm.copyWith(fontSize: 14)),
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.surfaceHighest,
-                                          borderRadius: BorderRadius.circular(6),
+                                return GroupedRow(
+                                  index: index,
+                                  count: filtered.length,
+                                  color: AppColors.surfaceHigh,
+                                  child: ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                                    onTap: () {
+                                      ref.read(selectedTradeInstrumentProvider.notifier).state = inst;
+                                      final isCrypto = inst.category == 'CRYPTO' || inst.symbol.contains('/');
+                                      final isIndexOrCommodity = inst.category == 'INDEX' || inst.category == 'COMMODITY' || inst.exchange == 'MCX' || inst.lotSize > 1;
+                                      final isMF = inst.category == 'MUTUAL_FUND' || inst.exchange == 'AMFI';
+                                      setState(() {
+                                        _customPrice = null;
+                                        if (isCrypto) {
+                                          _quantity = 0.1;
+                                        } else if (isIndexOrCommodity) {
+                                          _quantity = inst.lotSize.toDouble();
+                                        } else if (isMF) {
+                                          _quantity = (500.0 / (inst.price > 0 ? inst.price : 100.0)).ceilToDouble();
+                                        } else {
+                                          _quantity = 10.0;
+                                        }
+                                      });
+                                      Navigator.of(ctx).pop();
+                                    },
+                                    title: Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            inst.symbol,
+                                            style: AppTypography.headlineSm,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ),
-                                        child: Text(inst.exchange, style: AppTypography.labelSm.copyWith(fontSize: 9, color: AppColors.outline)),
-                                      ),
-                                    ],
-                                  ),
-                                  subtitle: Text(inst.name, style: AppTypography.bodyMd.copyWith(fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  trailing: InstrumentPriceColumn(
-                                    price: inst.price,
-                                    change: inst.change,
-                                    changePercent: inst.changePercent,
-                                    currency: currency,
-                                    isCrypto: inst.category == 'CRYPTO' || inst.symbol.contains('/'),
-                                    minWidth: 70,
-                                    showChangeNominal: false,
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.surfaceHighest,
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(inst.exchange, style: AppTypography.labelSm.copyWith(fontSize: 9, color: AppColors.outline)),
+                                        ),
+                                      ],
+                                    ),
+                                    subtitle: Text(inst.name, style: AppTypography.bodyMd.copyWith(fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    trailing: InstrumentPriceColumn(
+                                      price: inst.price,
+                                      change: inst.change,
+                                      changePercent: inst.changePercent,
+                                      currency: currency,
+                                      isCrypto: inst.category == 'CRYPTO' || inst.symbol.contains('/'),
+                                      minWidth: 70,
+                                      showChangeNominal: false,
+                                    ),
                                   ),
                                 );
                               },
@@ -594,11 +576,15 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     final changePercent = liveQuote?.changePercent ?? instrument.changePercent;
     final isUp = change >= 0;
     final totalOutlay = requiredMargin + _brokerage + taxes;
+    final target = _targetPrice ?? (_isBuy ? priceToUse * 1.02 : priceToUse * 0.98);
+    final stopLoss = _stopLossPrice ?? (_isBuy ? priceToUse * 0.98 : priceToUse * 1.02);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Order Ticket & Execution', style: AppTypography.headlineSm),
+        toolbarHeight: LargeTitle.toolbarHeight,
+        centerTitle: false,
+        title: const LargeTitle('Trade'),
         actions: [
           IconButton(
             icon: const Icon(Icons.show_chart),
@@ -708,7 +694,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                   color: (holdingPnl >= 0 ? AppColors.kiteGreen : AppColors.kiteRed).withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(GroupedCard.radius),
                 ),
                 child: Row(
                   children: [
@@ -774,152 +760,168 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Buy / Sell Toggle
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainer,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
+            SegmentedPicker<bool>(
+              options: const {true: 'Buy', false: 'Sell'},
+              selected: _isBuy,
+              thumbColor: _isBuy ? AppColors.secondaryContainer : AppColors.tertiaryContainer,
+              thumbTextColor: _isBuy ? AppColors.onSecondary : Colors.white,
+              onChanged: (isBuy) => setState(() => _isBuy = isBuy),
+            ),
+            const SizedBox(height: 16),
+
+            // How much, and at what price
+            GroupedCard(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildSideButton(
-                    label: 'BUY (LONG)',
-                    isSelected: _isBuy,
-                    fill: AppColors.secondaryContainer,
-                    selectedText: AppColors.onSecondary,
-                    onTap: () => setState(() => _isBuy = true),
+                  _buildStepperRow(
+                    label: isCrypto
+                        ? 'Amount'
+                        : isMF
+                            ? 'Units'
+                            : 'Quantity',
+                    detail: isCrypto
+                        ? 'Fractions allowed'
+                        : isMF
+                            ? 'Min ₹100'
+                            : isIndexOrCommodity
+                                ? 'Lot size $lotSize'
+                                : 'Shares',
+                    value: _quantity == _quantity.roundToDouble()
+                        ? _quantity.toInt().toString()
+                        : _quantity.toStringAsFixed(3),
+                    onDecrease: () {
+                      if (isCrypto) {
+                        if (_quantity > 0.06) setState(() => _quantity = math.max(0.01, double.parse((_quantity - 0.05).toStringAsFixed(3))));
+                      } else if (isIndexOrCommodity) {
+                        if (_quantity > lotSize) setState(() => _quantity -= lotSize);
+                      } else if (isMF) {
+                        if (_quantity > 5) setState(() => _quantity -= 5);
+                      } else {
+                        if (_quantity > 1) setState(() => _quantity -= 1);
+                      }
+                    },
+                    onIncrease: () {
+                      if (isCrypto) {
+                        setState(() => _quantity = double.parse((_quantity + 0.05).toStringAsFixed(3)));
+                      } else if (isIndexOrCommodity) {
+                        setState(() => _quantity += lotSize);
+                      } else if (isMF) {
+                        setState(() => _quantity += 5);
+                      } else {
+                        setState(() => _quantity += 1);
+                      }
+                    },
                   ),
-                  _buildSideButton(
-                    label: 'SELL (SHORT)',
-                    isSelected: !_isBuy,
-                    fill: AppColors.tertiaryContainer,
-                    selectedText: Colors.white,
-                    onTap: () => setState(() => _isBuy = false),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: isCrypto
+                          ? [0.01, 0.05, 0.1, 0.5, 1.0].map((val) {
+                              return ActionChip(
+                                label: Text('+$val', style: AppTypography.labelMd),
+                                backgroundColor: AppColors.surfaceHigh,
+                                onPressed: () => setState(() => _quantity = double.parse((_quantity + val).toStringAsFixed(3))),
+                              );
+                            }).toList()
+                          : isIndexOrCommodity
+                              ? [1, 2, 5, 10].map((multiplier) {
+                                  return ActionChip(
+                                    label: Text('+$multiplier Lot${multiplier > 1 ? 's' : ''}', style: AppTypography.labelMd),
+                                    backgroundColor: AppColors.surfaceHigh,
+                                    onPressed: () => setState(() => _quantity += (multiplier * lotSize)),
+                                  );
+                                }).toList()
+                              : isMF
+                                  ? [100, 500, 1000, 2500].map((amount) {
+                                      return ActionChip(
+                                        label: Text('₹$amount', style: AppTypography.labelMd),
+                                        backgroundColor: AppColors.surfaceHigh,
+                                        onPressed: () {
+                                          final units = (amount / (ltp > 0 ? ltp : 100.0)).ceilToDouble();
+                                          setState(() => _quantity = math.max(1.0, units));
+                                        },
+                                      );
+                                    }).toList()
+                                  : [10, 25, 50, 100].map((qty) {
+                                      return ActionChip(
+                                        label: Text('+$qty', style: AppTypography.labelMd),
+                                        backgroundColor: AppColors.surfaceHigh,
+                                        onPressed: () => setState(() => _quantity += qty),
+                                      );
+                                    }).toList(),
+                    ),
                   ),
+                  if (_orderType != 'MARKET') ...[
+                    const Divider(indent: 16),
+                    _buildStepperRow(
+                      label: 'Limit Price',
+                      value: '$currency${priceToUse.toStringAsFixed(2)}',
+                      onDecrease: () => setState(() => _customPrice = priceToUse - 0.50),
+                      onIncrease: () => setState(() => _customPrice = priceToUse + 0.50),
+                    ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(height: 20),
 
-            // Product Selection (CNC vs MIS)
-            _buildSectionLabel('Product Execution'),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildChoiceCard(
-                    title: 'Delivery (CNC)',
-                    subtitle: 'Full Cash • 1x',
-                    isSelected: _product == 'CNC',
-                    onTap: () => setState(() => _product = 'CNC'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildChoiceCard(
-                    title: 'Intraday (MIS)',
-                    subtitle: '5x Leverage • Today',
-                    isSelected: _product == 'MIS',
-                    onTap: () => setState(() => _product = 'MIS'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildChoiceCard(
-                    title: 'Options (NRML)',
-                    subtitle: 'CE/PE • F&O',
-                    isSelected: _product == 'NRML',
-                    onTap: () => setState(() => _product = 'NRML'),
-                  ),
-                ),
-              ],
+            _buildSectionLabel('Order Type'),
+            SegmentedPicker<String>(
+              options: const {'MARKET': 'Market', 'LIMIT': 'Limit', 'SL': 'SL', 'SL_M': 'SL-M'},
+              selected: _orderType,
+              onChanged: (type) => setState(() => _orderType = type),
             ),
+            const SizedBox(height: 20),
+
+            _buildSectionLabel('Product'),
+            SegmentedPicker<String>(
+              options: const {'CNC': 'Delivery (CNC)', 'MIS': 'Intraday (MIS)', 'NRML': 'Options (NRML)'},
+              selected: _product,
+              onChanged: (product) => setState(() => _product = product),
+            ),
+            _buildFootnote(switch (_product) {
+              'MIS' => '5x leverage, for positions you close the same day.',
+              'NRML' => 'Call and put option contracts.',
+              _ => 'Paid in full, with no leverage. Hold as long as you like.',
+            }),
             if (_product == 'NRML' || instrument.category == 'INDEX') ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.primaryBrand.withOpacity(0.4)),
-                ),
+              const SizedBox(height: 12),
+              GroupedCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Options Contract (F&O)', style: AppTypography.labelSm.copyWith(color: AppColors.primary, fontWeight: FontWeight.bold)),
-                        Text('Weekly Expiry', style: AppTypography.labelSm.copyWith(color: AppColors.outline, fontSize: 10)),
-                      ],
+                    Text('Options Contract', style: AppTypography.headlineSm),
+                    Text('Weekly expiry', style: AppTypography.bodyMd.copyWith(color: AppColors.outline)),
+                    const SizedBox(height: 12),
+                    SegmentedPicker<String>(
+                      options: const {'CE': 'Call (CE)', 'PE': 'Put (PE)'},
+                      selected: _optionType,
+                      trackColor: AppColors.surfaceHigh,
+                      onChanged: (type) => setState(() => _optionType = type),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => setState(() => _optionType = 'CE'),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                color: _optionType == 'CE' ? AppColors.secondary.withOpacity(0.2) : AppColors.surfaceLowest,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: _optionType == 'CE' ? AppColors.secondary : AppColors.borderSubtle),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text('CALL (CE)', style: AppTypography.labelSm.copyWith(color: _optionType == 'CE' ? AppColors.secondary : AppColors.outline, fontWeight: FontWeight.bold)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => setState(() => _optionType = 'PE'),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                color: _optionType == 'PE' ? AppColors.tertiary.withOpacity(0.2) : AppColors.surfaceLowest,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: _optionType == 'PE' ? AppColors.tertiary : AppColors.borderSubtle),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text('PUT (PE)', style: AppTypography.labelSm.copyWith(color: _optionType == 'PE' ? AppColors.tertiary : AppColors.outline, fontWeight: FontWeight.bold)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text('Select Strike Price', style: AppTypography.labelSm.copyWith(fontSize: 11)),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 14),
+                    Text('Strike price', style: AppTypography.bodyMd.copyWith(color: AppColors.outline)),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [-100, -50, 0, 50, 100].map((offset) {
                           final strike = ((ltp + offset) / 50).round() * 50.0;
-                          final isAtm = offset == 0;
-                          final isSelected = (_selectedStrike ?? (((ltp) / 50).round() * 50.0)) == strike;
+                          final atTheMoney = (ltp / 50).round() * 50.0;
+                          final isSelected = (_selectedStrike ?? atTheMoney) == strike;
                           return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: InkWell(
-                              onTap: () => setState(() => _selectedStrike = strike),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: isSelected ? AppColors.primaryBrand.withOpacity(0.2) : AppColors.surfaceLowest,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: isSelected ? AppColors.primaryBrand : AppColors.borderSubtle),
-                                ),
-                                child: Text(
-                                  '${strike.toInt()} ${isAtm ? '(ATM)' : ''}',
-                                  style: AppTypography.labelSm.copyWith(
-                                    fontSize: 11,
-                                    color: isSelected ? AppColors.primary : AppColors.onSurface,
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                  ),
-                                ),
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text('${strike.toInt()}${offset == 0 ? ' ATM' : ''}'),
+                              labelStyle: AppTypography.labelMd.copyWith(
+                                color: isSelected ? AppColors.onPrimary : AppColors.onSurfaceVariant,
                               ),
+                              backgroundColor: AppColors.surfaceHigh,
+                              selected: isSelected,
+                              onSelected: (_) => setState(() => _selectedStrike = strike),
                             ),
                           );
                         }).toList(),
@@ -929,287 +931,107 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
-            // Execution Mode (Market, Limit, SL, SL-M)
-            _buildSectionLabel('Execution Mode'),
-            const SizedBox(height: 6),
-            Row(
-              children: ['MARKET', 'LIMIT', 'SL', 'SL_M'].map((type) {
-                final isSelected = _orderType == type;
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: InkWell(
-                      onTap: () => setState(() => _orderType = type),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: BoxDecoration(
-                          color: isSelected ? AppColors.primaryBrand : AppColors.surfaceContainer,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          type,
-                          style: AppTypography.labelSm.copyWith(
-                            color: isSelected ? AppColors.onPrimary : AppColors.onSurfaceVariant,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 16),
-
-            // Order Variety (Regular, Cover, Bracket)
             _buildSectionLabel('Order Variety'),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildChoiceCard(
-                    title: 'Regular',
-                    subtitle: 'Single Leg Order',
-                    isSelected: _orderVariety == 'REGULAR',
-                    onTap: () => setState(() => _orderVariety = 'REGULAR'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildChoiceCard(
-                    title: 'Cover (CO)',
-                    subtitle: 'Mandatory SL Protection',
-                    isSelected: _orderVariety == 'COVER',
-                    onTap: () => setState(() {
-                      _orderVariety = 'COVER';
-                      _stopLossPrice ??= _isBuy ? (priceToUse * 0.98) : (priceToUse * 1.02);
-                    }),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildChoiceCard(
-                    title: 'Bracket (BO)',
-                    subtitle: 'Target + SL + OCO',
-                    isSelected: _orderVariety == 'BRACKET',
-                    onTap: () => setState(() {
-                      _orderVariety = 'BRACKET';
-                      _targetPrice ??= _isBuy ? (priceToUse * 1.02) : (priceToUse * 0.98);
-                      _stopLossPrice ??= _isBuy ? (priceToUse * 0.98) : (priceToUse * 1.02);
-                    }),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Quantity Stepper
-            _buildSectionLabel(
-              isCrypto
-                  ? 'Amount (Fractional allowed)'
-                  : isMF
-                      ? 'Units (Mutual Fund Min ₹100)'
-                      : isIndexOrCommodity
-                          ? 'Quantity (Lot Size: $lotSize)'
-                          : 'Shares (Quantity)',
-            ),
-            const SizedBox(height: 6),
-            _buildStepper(
-              value: _quantity == _quantity.roundToDouble()
-                  ? _quantity.toInt().toString()
-                  : _quantity.toStringAsFixed(3),
-              onDecrease: () {
-                if (isCrypto) {
-                  if (_quantity > 0.06) setState(() => _quantity = math.max(0.01, double.parse((_quantity - 0.05).toStringAsFixed(3))));
-                } else if (isIndexOrCommodity) {
-                  if (_quantity > lotSize) setState(() => _quantity -= lotSize);
-                } else if (isMF) {
-                  if (_quantity > 5) setState(() => _quantity -= 5);
-                } else {
-                  if (_quantity > 1) setState(() => _quantity -= 1);
+            SegmentedPicker<String>(
+              options: const {'REGULAR': 'Regular', 'COVER': 'Cover (CO)', 'BRACKET': 'Bracket (BO)'},
+              selected: _orderVariety,
+              onChanged: (variety) => setState(() {
+                _orderVariety = variety;
+                if (variety == 'BRACKET') {
+                  _targetPrice ??= _isBuy ? (priceToUse * 1.02) : (priceToUse * 0.98);
                 }
-              },
-              onIncrease: () {
-                if (isCrypto) {
-                  setState(() => _quantity = double.parse((_quantity + 0.05).toStringAsFixed(3)));
-                } else if (isIndexOrCommodity) {
-                  setState(() => _quantity += lotSize);
-                } else if (isMF) {
-                  setState(() => _quantity += 5);
-                } else {
-                  setState(() => _quantity += 1);
+                if (variety != 'REGULAR') {
+                  _stopLossPrice ??= _isBuy ? (priceToUse * 0.98) : (priceToUse * 1.02);
                 }
-              },
+              }),
             ),
-            const SizedBox(height: 6),
-            // Quick Quantity Chips
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: isCrypto
-                  ? [0.01, 0.05, 0.1, 0.5, 1.0].map((val) {
-                      return ActionChip(
-                        label: Text('+$val', style: AppTypography.labelSm.copyWith(fontSize: 10)),
-                        backgroundColor: AppColors.surfaceContainer,
-                        onPressed: () => setState(() => _quantity = double.parse((_quantity + val).toStringAsFixed(3))),
-                      );
-                    }).toList()
-                  : isIndexOrCommodity
-                      ? [1, 2, 5, 10].map((multiplier) {
-                          return ActionChip(
-                            label: Text('+$multiplier Lot${multiplier > 1 ? 's' : ''}', style: AppTypography.labelSm.copyWith(fontSize: 10)),
-                            backgroundColor: AppColors.surfaceContainer,
-                            onPressed: () => setState(() => _quantity += (multiplier * lotSize)),
-                          );
-                        }).toList()
-                      : isMF
-                          ? [100, 500, 1000, 2500].map((amount) {
-                              return ActionChip(
-                                label: Text('₹$amount', style: AppTypography.labelSm.copyWith(fontSize: 10)),
-                                backgroundColor: AppColors.surfaceContainer,
-                                onPressed: () {
-                                  final units = (amount / (ltp > 0 ? ltp : 100.0)).ceilToDouble();
-                                  setState(() => _quantity = math.max(1.0, units));
-                                },
-                              );
-                            }).toList()
-                          : [10, 25, 50, 100].map((qty) {
-                              return ActionChip(
-                                label: Text('+$qty', style: AppTypography.labelSm.copyWith(fontSize: 10)),
-                                backgroundColor: AppColors.surfaceContainer,
-                                onPressed: () => setState(() => _quantity += qty),
-                              );
-                            }).toList(),
-            ),
-            const SizedBox(height: 16),
-
-            // Limit Price (if not market)
-            if (_orderType != 'MARKET') ...[
-              _buildSectionLabel('Limit Price ($currency)'),
-              const SizedBox(height: 6),
-              _buildStepper(
-                value: '$currency${priceToUse.toStringAsFixed(2)}',
-                onDecrease: () => setState(() => _customPrice = priceToUse - 0.50),
-                onIncrease: () => setState(() => _customPrice = priceToUse + 0.50),
-              ),
-              const SizedBox(height: 16),
-            ],
-
-            // Cover Order Stop-Loss Input
+            _buildFootnote(switch (_orderVariety) {
+              'COVER' => 'Always protected by a stop-loss.',
+              'BRACKET' => 'A target and a stop-loss. When one fills, the other is cancelled.',
+              _ => 'A single order with nothing attached.',
+            }),
             if (_orderVariety == 'COVER') ...[
-              _buildSectionLabel('Cover Stop-Loss Trigger ($currency)'),
-              const SizedBox(height: 6),
-              _buildStepper(
-                value: '$currency${(_stopLossPrice ?? (_isBuy ? priceToUse * 0.98 : priceToUse * 1.02)).toStringAsFixed(2)}',
-                color: AppColors.tertiary,
-                onDecrease: () => setState(() => _stopLossPrice = (_stopLossPrice ?? (_isBuy ? priceToUse * 0.98 : priceToUse * 1.02)) - 1.0),
-                onIncrease: () => setState(() => _stopLossPrice = (_stopLossPrice ?? (_isBuy ? priceToUse * 0.98 : priceToUse * 1.02)) + 1.0),
-              ),
-              const SizedBox(height: 16),
-            ],
-
-            // Bracket Order Target & Stop-Loss Inputs
-            if (_orderVariety == 'BRACKET') ...[
-              _buildSectionLabel('Target Profit Price ($currency)'),
-              const SizedBox(height: 6),
-              _buildStepper(
-                value: '$currency${(_targetPrice ?? (_isBuy ? priceToUse * 1.02 : priceToUse * 0.98)).toStringAsFixed(2)}',
-                color: AppColors.secondary,
-                onDecrease: () => setState(() => _targetPrice = (_targetPrice ?? (_isBuy ? priceToUse * 1.02 : priceToUse * 0.98)) - 1.0),
-                onIncrease: () => setState(() => _targetPrice = (_targetPrice ?? (_isBuy ? priceToUse * 1.02 : priceToUse * 0.98)) + 1.0),
-              ),
               const SizedBox(height: 12),
-
-              _buildSectionLabel('Stop-Loss Trigger Price ($currency)'),
-              const SizedBox(height: 6),
-              _buildStepper(
-                value: '$currency${(_stopLossPrice ?? (_isBuy ? priceToUse * 0.98 : priceToUse * 1.02)).toStringAsFixed(2)}',
-                color: AppColors.tertiary,
-                onDecrease: () => setState(() => _stopLossPrice = (_stopLossPrice ?? (_isBuy ? priceToUse * 0.98 : priceToUse * 1.02)) - 1.0),
-                onIncrease: () => setState(() => _stopLossPrice = (_stopLossPrice ?? (_isBuy ? priceToUse * 0.98 : priceToUse * 1.02)) + 1.0),
-              ),
-              const SizedBox(height: 12),
-
-              // Trailing Stop-Loss Toggle & Step
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceLowest,
-                  borderRadius: BorderRadius.circular(14),
+              GroupedCard(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: _buildStepperRow(
+                  label: 'Cover Stop-Loss Trigger',
+                  value: '$currency${stopLoss.toStringAsFixed(2)}',
+                  color: AppColors.tertiary,
+                  onDecrease: () => setState(() => _stopLossPrice = stopLoss - 1.0),
+                  onIncrease: () => setState(() => _stopLossPrice = stopLoss + 1.0),
                 ),
+              ),
+            ],
+            if (_orderVariety == 'BRACKET') ...[
+              const SizedBox(height: 12),
+              GroupedCard(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Trailing Stop-Loss', style: AppTypography.labelMd),
-                        Switch(
-                          value: _enableTrailing,
-                          activeColor: AppColors.primaryBrand,
-                          onChanged: (val) => setState(() => _enableTrailing = val),
-                        ),
-                      ],
+                    _buildStepperRow(
+                      label: 'Target Profit Price',
+                      value: '$currency${target.toStringAsFixed(2)}',
+                      color: AppColors.secondary,
+                      onDecrease: () => setState(() => _targetPrice = target - 1.0),
+                      onIncrease: () => setState(() => _targetPrice = target + 1.0),
                     ),
-                    if (_enableTrailing) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    const Divider(indent: 16),
+                    _buildStepperRow(
+                      label: 'Stop-Loss Trigger Price',
+                      value: '$currency${stopLoss.toStringAsFixed(2)}',
+                      color: AppColors.tertiary,
+                      onDecrease: () => setState(() => _stopLossPrice = stopLoss - 1.0),
+                      onIncrease: () => setState(() => _stopLossPrice = stopLoss + 1.0),
+                    ),
+                    const Divider(indent: 16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Row(
                         children: [
-                          Text('Trailing Step (₹)', style: AppTypography.labelSm),
-                          Row(
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.remove, size: 18),
-                                onPressed: () {
-                                  final current = _trailingStopLoss ?? 2.0;
-                                  if (current > 0.5) setState(() => _trailingStopLoss = current - 0.5);
-                                },
-                              ),
-                              Text('₹${(_trailingStopLoss ?? 2.0).toStringAsFixed(1)}', style: AppTypography.numericTable),
-                              IconButton(
-                                icon: const Icon(Icons.add, size: 18),
-                                onPressed: () {
-                                  final current = _trailingStopLoss ?? 2.0;
-                                  setState(() => _trailingStopLoss = current + 0.5);
-                                },
-                              ),
-                            ],
+                          Expanded(child: Text('Trailing Stop-Loss', style: AppTypography.bodyLg)),
+                          const SizedBox(width: 12),
+                          CupertinoSwitch(
+                            value: _enableTrailing,
+                            activeTrackColor: AppColors.secondary,
+                            onChanged: (val) => setState(() => _enableTrailing = val),
                           ),
                         ],
+                      ),
+                    ),
+                    if (_enableTrailing) ...[
+                      const Divider(indent: 16),
+                      _buildStepperRow(
+                        label: 'Trailing Step',
+                        value: '₹${(_trailingStopLoss ?? 2.0).toStringAsFixed(1)}',
+                        onDecrease: () {
+                          final current = _trailingStopLoss ?? 2.0;
+                          if (current > 0.5) setState(() => _trailingStopLoss = current - 0.5);
+                        },
+                        onIncrease: () => setState(() => _trailingStopLoss = (_trailingStopLoss ?? 2.0) + 0.5),
                       ),
                     ],
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
             ],
+            const SizedBox(height: 20),
 
-            // Margin & Charges Breakdown Card
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainer,
-                borderRadius: BorderRadius.circular(18),
-              ),
+            _buildSectionLabel('Estimated Cost'),
+            GroupedCard(
               child: Column(
                 children: [
-                  _buildAuditRow('Required Margin', '$currency${requiredMargin.toStringAsFixed(2)}', isBold: true),
-                  const SizedBox(height: 6),
-                  _buildAuditRow('Available Virtual Margin', '$currency${availableCash.toStringAsFixed(2)}'),
-                  const SizedBox(height: 6),
+                  _buildAuditRow('Required Margin', '$currency${requiredMargin.toStringAsFixed(2)}'),
+                  const SizedBox(height: 10),
                   _buildAuditRow('Simulated Brokerage', '$currency${_brokerage.toStringAsFixed(2)}'),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 10),
                   _buildAuditRow('Simulated STT & Charges', '$currency${taxes.toStringAsFixed(2)}'),
-                  const Divider(color: AppColors.borderSubtle, height: 16),
-                  _buildAuditRow(
-                    'Total Simulated Outlay',
-                    '$currency${totalOutlay.toStringAsFixed(2)}',
-                    isPrimary: true,
-                  ),
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider()),
+                  _buildAuditRow('Total', '$currency${totalOutlay.toStringAsFixed(2)}', isTotal: true),
+                  const SizedBox(height: 10),
+                  _buildAuditRow('Available Virtual Margin', '$currency${availableCash.toStringAsFixed(2)}'),
                 ],
               ),
             ),
@@ -1220,74 +1042,78 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
   }
 
   Widget _buildSectionLabel(String text) {
-    return Text(text, style: AppTypography.labelMd.copyWith(color: AppColors.onSurfaceVariant));
-  }
-
-  Widget _buildSideButton({
-    required String label,
-    required bool isSelected,
-    required Color fill,
-    required Color selectedText,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? fill : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          alignment: Alignment.center,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: AppTypography.headlineSm.copyWith(
-                fontSize: 14,
-                color: isSelected ? selectedText : AppColors.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(text, style: AppTypography.headlineSm),
     );
   }
 
-  Widget _buildStepper({
+  /// Explains the choice made in the control above it.
+  Widget _buildFootnote(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Text(text, style: AppTypography.bodyMd.copyWith(color: AppColors.outline)),
+    );
+  }
+
+  Widget _buildStepperRow({
+    required String label,
     required String value,
     required VoidCallback onDecrease,
     required VoidCallback onIncrease,
+    String? detail,
     Color color = AppColors.onSurface,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(18),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
       child: Row(
         children: [
-          IconButton(
-            tooltip: 'Decrease',
-            style: IconButton.styleFrom(backgroundColor: AppColors.surfaceHigh),
-            icon: const Icon(Icons.remove, color: AppColors.onSurface),
-            onPressed: onDecrease,
-          ),
           Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(value, style: AppTypography.numericTicker.copyWith(color: color)),
+            flex: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: AppTypography.bodyLg, maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (detail != null)
+                  Text(
+                    detail,
+                    style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
             ),
           ),
-          IconButton(
-            tooltip: 'Increase',
-            style: IconButton.styleFrom(backgroundColor: AppColors.surfaceHigh),
-            icon: const Icon(Icons.add, color: AppColors.onSurface),
-            onPressed: onIncrease,
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 6,
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Decrease',
+                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(backgroundColor: AppColors.surfaceHigh),
+                  icon: const Icon(Icons.remove, size: 20, color: AppColors.primary),
+                  onPressed: onDecrease,
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(value, style: AppTypography.numericTicker.copyWith(color: color)),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Increase',
+                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(backgroundColor: AppColors.surfaceHigh),
+                  icon: const Icon(Icons.add, size: 20, color: AppColors.primary),
+                  onPressed: onIncrease,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1297,8 +1123,11 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
   /// Keeps the cost and the submit button in reach however far the ticket is scrolled.
   Widget _buildOrderBar({required String total, required VoidCallback onSubmit}) {
     final textColor = _isBuy ? AppColors.onSecondary : Colors.white;
-    return Material(
-      color: AppColors.surfaceLow,
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        border: Border(top: BorderSide(color: AppColors.borderSubtle, width: 0.5)),
+      ),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -1358,61 +1187,30 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     );
   }
 
-  Widget _buildChoiceCard({
-    required String title,
-    required String subtitle,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryBrand.withOpacity(0.24) : AppColors.surfaceContainer,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? AppColors.primaryBrand : Colors.transparent,
-            width: 1.5,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: AppTypography.headlineSm.copyWith(
-                fontSize: 13,
-                height: 1.3,
-                color: isSelected ? AppColors.onPrimaryContainer : AppColors.onSurface,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(subtitle, style: AppTypography.labelSm.copyWith(fontWeight: FontWeight.w500)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAuditRow(String label, String value, {bool isBold = false, bool isPrimary = false}) {
+  Widget _buildAuditRow(String label, String value, {bool isTotal = false}) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
           child: Text(
             label,
-            style: AppTypography.labelSm.copyWith(color: AppColors.outline),
+            style: AppTypography.bodyMd.copyWith(
+              color: isTotal ? AppColors.onSurface : AppColors.outline,
+              fontWeight: isTotal ? FontWeight.w600 : FontWeight.w400,
+            ),
             overflow: TextOverflow.ellipsis,
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          value,
-          style: AppTypography.numericTable.copyWith(
-            fontWeight: isBold || isPrimary ? FontWeight.bold : FontWeight.w500,
-            color: isPrimary ? AppColors.primary : AppColors.onSurface,
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: AppTypography.numericTable.copyWith(
+                fontSize: isTotal ? 16 : 14,
+                fontWeight: isTotal ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
           ),
         ),
       ],

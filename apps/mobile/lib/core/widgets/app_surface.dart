@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../theme/app_colors.dart';
@@ -11,89 +12,126 @@ String formatRupees(double value, {bool signed = false}) {
   return '$sign₹${_indianDigits.format(value.abs())}';
 }
 
-/// The violet card that holds the one number a screen is about.
-class HeroCard extends StatelessWidget {
-  final Widget child;
+/// Large left-aligned title for the root screen of a tab.
+class LargeTitle extends StatelessWidget {
+  static const double toolbarHeight = 60;
 
-  const HeroCard({super.key, required this.child});
+  final String text;
+
+  const LargeTitle(this.text, {super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: CustomPaint(
-        painter: const _HeroBackdropPainter(),
-        child: SizedBox(
-          width: double.infinity,
-          child: Padding(padding: const EdgeInsets.all(20), child: child),
-        ),
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(text, style: AppTypography.displayLg),
+    );
+  }
+}
+
+/// Rounded container for a block of related content.
+class GroupedCard extends StatelessWidget {
+  static const double radius = 16;
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const GroupedCard({super.key, required this.child, this.padding = const EdgeInsets.all(16)});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surfaceContainer,
+      borderRadius: BorderRadius.circular(radius),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(padding: padding, child: child),
       ),
     );
   }
 }
 
-/// Brand backdrop: oversized candle shapes, cropped by the card edge.
-class _HeroBackdropPainter extends CustomPainter {
-  const _HeroBackdropPainter();
+/// One row of an inset grouped list. Rows join into a single card, including in lazily built lists:
+/// the first and last round their outer corners and the rest are split by a hairline.
+class GroupedRow extends StatelessWidget {
+  final int index;
+  final int count;
+  final Widget child;
+  final Color color;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.primaryContainer);
+  /// Where the hairline starts, so that it lines up with the row's text.
+  final double separatorIndent;
 
-    final shape = Paint()..color = Colors.white.withOpacity(0.06);
-    const candleWidth = 34.0;
-    // Left edge from the right, top and height as fractions of the card
-    const candles = <List<double>>[
-      [214, 0.62, 0.60],
-      [162, 0.40, 0.50],
-      [110, 0.52, 0.34],
-      [58, 0.10, 0.56],
-    ];
-    for (final c in candles) {
-      final left = size.width - c[0];
-      final top = size.height * c[1];
-      final height = size.height * c[2];
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(left, top, candleWidth, height),
-          const Radius.circular(10),
-        ),
-        shape,
-      );
-      canvas.drawRect(Rect.fromLTWH(left + candleWidth / 2 - 2, top - 26, 4, 26), shape);
-      canvas.drawRect(Rect.fromLTWH(left + candleWidth / 2 - 2, top + height, 4, 26), shape);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _HeroBackdropPainter oldDelegate) => false;
-}
-
-/// Gain or loss chip for use on a [HeroCard].
-class HeroChangePill extends StatelessWidget {
-  final double value;
-  final String text;
-
-  const HeroChangePill({super.key, required this.value, required this.text});
+  const GroupedRow({
+    super.key,
+    required this.index,
+    required this.count,
+    required this.child,
+    this.color = AppColors.surfaceContainer,
+    this.separatorIndent = 16,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final isGain = value >= 0;
-    final color = isGain ? AppColors.gainOnBrand : AppColors.lossOnBrand;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.28),
-        borderRadius: BorderRadius.circular(20),
+    const corner = Radius.circular(GroupedCard.radius);
+    final isLast = index == count - 1;
+    return Material(
+      color: color,
+      clipBehavior: index == 0 || isLast ? Clip.antiAlias : Clip.none,
+      borderRadius: BorderRadius.vertical(
+        top: index == 0 ? corner : Radius.zero,
+        bottom: isLast ? corner : Radius.zero,
       ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          child,
+          if (!isLast) Divider(indent: separatorIndent),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tappable settings-style row: icon, label and a chevron.
+class LinkRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color color;
+  final bool showChevron;
+
+  const LinkRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color = AppColors.onSurface,
+    this.showChevron = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(isGain ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 14, color: color),
-            const SizedBox(width: 4),
-            Text(text, style: AppTypography.numericTable.copyWith(color: color)),
+            Icon(icon, size: 22, color: color == AppColors.onSurface ? AppColors.primary : color),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                label,
+                style: AppTypography.bodyLg.copyWith(color: color),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (showChevron) const Icon(CupertinoIcons.chevron_right, size: 16, color: AppColors.outline),
           ],
         ),
       ),
@@ -101,12 +139,38 @@ class HeroChangePill extends StatelessWidget {
   }
 }
 
+/// Gain or loss with a direction arrow, so the meaning does not rest on colour alone.
+class ChangeLabel extends StatelessWidget {
+  final double value;
+  final String text;
+
+  const ChangeLabel({super.key, required this.value, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final isGain = value >= 0;
+    final color = isGain ? AppColors.secondary : AppColors.tertiary;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(isGain ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 16, color: color),
+          const SizedBox(width: 4),
+          Text(text, style: AppTypography.numericTable.copyWith(color: color, fontSize: 15)),
+        ],
+      ),
+    );
+  }
+}
+
 /// Label above a figure, sized to its column.
-class HeroMetric extends StatelessWidget {
+class SummaryMetric extends StatelessWidget {
   final String label;
   final String value;
 
-  const HeroMetric({super.key, required this.label, required this.value});
+  const SummaryMetric({super.key, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +179,7 @@ class HeroMetric extends StatelessWidget {
       children: [
         Text(
           label,
-          style: AppTypography.labelSm.copyWith(color: AppColors.onPrimaryContainer),
+          style: AppTypography.bodyMd.copyWith(color: AppColors.outline),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -123,14 +187,14 @@ class HeroMetric extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(value, style: AppTypography.numericTable.copyWith(color: Colors.white, fontSize: 14)),
+          child: Text(value, style: AppTypography.numericTable.copyWith(fontSize: 15)),
         ),
       ],
     );
   }
 }
 
-/// Round badge with the first letters of a ticker, tinted per symbol so rows are easy to scan.
+/// Round badge with the first letters of a name, tinted per name so rows are easy to scan.
 class SymbolAvatar extends StatelessWidget {
   final String symbol;
   final double size;
@@ -138,12 +202,12 @@ class SymbolAvatar extends StatelessWidget {
   const SymbolAvatar({super.key, required this.symbol, this.size = 40});
 
   static const List<Color> _tints = [
-    Color(0xFFA79BFF),
-    Color(0xFF6FC3FF),
-    Color(0xFFFFB27A),
-    Color(0xFFF29BE0),
-    Color(0xFF7FE0D4),
-    Color(0xFFE8D37A),
+    Color(0xFF64A8FF),
+    Color(0xFF8E8CFF),
+    Color(0xFFFFB340),
+    Color(0xFFFF7E97),
+    Color(0xFF70D7FF),
+    Color(0xFFDA8FFF),
   ];
 
   @override
@@ -154,15 +218,12 @@ class SymbolAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: tint.withOpacity(0.16),
-        borderRadius: BorderRadius.circular(size * 0.34),
-      ),
+      decoration: BoxDecoration(color: tint.withOpacity(0.18), shape: BoxShape.circle),
       child: ExcludeSemantics(
         child: Text.rich(
           TextSpan(text: letters.length > 2 ? letters.substring(0, 2) : letters),
           textScaler: TextScaler.noScaling,
-          style: AppTypography.labelMd.copyWith(color: tint, fontSize: size * 0.34, fontWeight: FontWeight.w800),
+          style: AppTypography.labelMd.copyWith(color: tint, fontSize: size * 0.34, fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -184,7 +245,7 @@ class SectionHeader extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: AppTypography.headlineSm.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
+            style: AppTypography.headlineSm.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -197,7 +258,7 @@ class SectionHeader extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Text(
                 actionLabel!,
-                style: AppTypography.labelMd.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600),
+                style: AppTypography.labelMd.copyWith(color: AppColors.primary, fontSize: 14),
               ),
             ),
           ),
@@ -207,43 +268,162 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Segmented tab bar used by every tabbed screen.
-class PillTabBar extends StatelessWidget implements PreferredSizeWidget {
+/// Top of a bottom sheet: grabber, title and a round close button.
+class SheetHeader extends StatelessWidget {
+  final String title;
+  final VoidCallback onClose;
+
+  /// Extra control shown before the close button.
+  final Widget? trailing;
+
+  const SheetHeader({super.key, required this.title, required this.onClose, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 36,
+          height: 5,
+          decoration: BoxDecoration(
+            color: AppColors.segmentThumb,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: AppTypography.headlineMd,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (trailing != null) trailing!,
+            IconButton(
+              tooltip: 'Close',
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(backgroundColor: AppColors.surfaceHigh),
+              icon: const Icon(Icons.close, size: 18, color: AppColors.onSurfaceVariant),
+              onPressed: onClose,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Segmented control for choosing one of a few short options.
+class SegmentedPicker<T> extends StatelessWidget {
+  final Map<T, String> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  /// Fill and text of the chosen segment.
+  final Color thumbColor;
+  final Color thumbTextColor;
+
+  final Color trackColor;
+
+  const SegmentedPicker({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+    this.thumbColor = AppColors.segmentThumb,
+    this.thumbTextColor = AppColors.onSurface,
+    this.trackColor = AppColors.surfaceContainer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: trackColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          for (final option in options.entries)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: option.key == selected,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(option.key),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+                    decoration: BoxDecoration(
+                      color: option.key == selected ? thumbColor : Colors.transparent,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        option.value,
+                        style: AppTypography.labelMd.copyWith(
+                          fontSize: 13,
+                          fontWeight: option.key == selected ? FontWeight.w600 : FontWeight.w500,
+                          color: option.key == selected ? thumbTextColor : AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Segmented control that switches the tabs of a screen.
+class SegmentedTabBar extends StatelessWidget implements PreferredSizeWidget {
   final TabController controller;
   final List<String> labels;
 
-  const PillTabBar({super.key, required this.controller, required this.labels});
+  const SegmentedTabBar({super.key, required this.controller, required this.labels});
 
   @override
-  Size get preferredSize => const Size.fromHeight(52);
+  Size get preferredSize => const Size.fromHeight(48);
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Container(
-        height: 44,
-        padding: const EdgeInsets.all(4),
+        height: 40,
+        padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           color: AppColors.surfaceContainer,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: TabBar(
           controller: controller,
           indicator: BoxDecoration(
-            color: AppColors.primaryBrand,
-            borderRadius: BorderRadius.circular(12),
+            color: AppColors.segmentThumb,
+            borderRadius: BorderRadius.circular(9),
           ),
           indicatorSize: TabBarIndicatorSize.tab,
           dividerColor: Colors.transparent,
-          splashBorderRadius: BorderRadius.circular(12),
-          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-          labelColor: AppColors.onPrimary,
+          splashBorderRadius: BorderRadius.circular(9),
+          labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+          labelColor: AppColors.onSurface,
           unselectedLabelColor: AppColors.onSurfaceVariant,
-          labelStyle: AppTypography.labelMd.copyWith(fontWeight: FontWeight.w700),
-          unselectedLabelStyle: AppTypography.labelMd,
+          labelStyle: AppTypography.labelMd.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: AppTypography.labelMd.copyWith(fontSize: 13),
           tabs: [
-            for (final label in labels) Tab(height: 36, child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))),
+            for (final label in labels) Tab(height: 34, child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))),
           ],
         ),
       ),

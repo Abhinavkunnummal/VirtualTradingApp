@@ -26,7 +26,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Verify App Bar and Tabs
-    expect(find.text('Community & Social Feed'), findsOneWidget);
+    expect(find.text('Community'), findsOneWidget);
     expect(find.text('Trading Floor Rooms'), findsOneWidget);
     expect(find.text('AI Assistant & News'), findsOneWidget);
 

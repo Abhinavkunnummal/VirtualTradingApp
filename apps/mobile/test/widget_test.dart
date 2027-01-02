@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tradeverse_mobile/main.dart';
+import 'package:tradeverse_mobile/core/widgets/app_surface.dart';
 import 'package:tradeverse_mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tradeverse_mobile/features/auth/domain/auth_models.dart';
 import 'package:tradeverse_mobile/features/portfolio/presentation/providers/portfolio_provider.dart';
@@ -38,22 +39,22 @@ void main() {
     // Tap Markets Tab
     await tester.tap(find.text('Markets'));
     await tester.pumpAndSettle();
-    expect(find.text('Markets & Discovery'), findsOneWidget);
+    expect(find.widgetWithText(LargeTitle, 'Markets'), findsOneWidget);
 
     // Tap Trade Tab
     await tester.tap(find.text('Trade'));
     await tester.pumpAndSettle();
-    expect(find.text('Order Ticket & Execution'), findsOneWidget);
+    expect(find.widgetWithText(LargeTitle, 'Trade'), findsOneWidget);
 
     // Tap Community Tab
     await tester.tap(find.text('Community'));
     await tester.pumpAndSettle();
-    expect(find.text('Community & Social Feed'), findsOneWidget);
+    expect(find.widgetWithText(LargeTitle, 'Community'), findsOneWidget);
 
     // Tap Portfolio Tab
     await tester.tap(find.text('Portfolio'));
     await tester.pumpAndSettle();
-    expect(find.text('Portfolio & Analytics'), findsOneWidget);
+    expect(find.widgetWithText(LargeTitle, 'Portfolio'), findsOneWidget);
   });
 }
 

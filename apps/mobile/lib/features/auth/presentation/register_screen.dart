@@ -83,9 +83,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.errorContainer.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.errorContainer),
+                      color: AppColors.error.withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,7 +207,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryBrand,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: authState.isLoading ? null : _handleRegister,
                     child: authState.isLoading
@@ -217,7 +215,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                           )
-                        : Text('Create Sandbox Account', style: AppTypography.headlineSm.copyWith(fontSize: 15)),
+                        : Text('Create Sandbox Account', style: AppTypography.headlineSm),
                   ),
                 ),
                 const SizedBox(height: 20),

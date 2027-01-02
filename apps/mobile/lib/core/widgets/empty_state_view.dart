@@ -18,7 +18,7 @@ class EmptyStateView extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
-    this.iconColor = AppColors.zerodhaBlue,
+    this.iconColor = AppColors.outline,
   });
 
   @override
@@ -31,31 +31,18 @@ class EmptyStateView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: iconColor.withOpacity(0.12),
-                border: Border.all(color: iconColor.withOpacity(0.3), width: 1.5),
-              ),
-              child: Icon(icon, size: 34, color: iconColor),
-            ),
-            const SizedBox(height: 18),
+            Icon(icon, size: 52, color: iconColor),
+            const SizedBox(height: 14),
             Text(
               title,
-              style: AppTypography.headlineSm.copyWith(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: AppColors.onSurface,
-              ),
+              style: AppTypography.headlineMd,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
               message,
               style: AppTypography.bodyMd.copyWith(
-                fontSize: 13,
+                fontSize: 14,
                 color: AppColors.outline,
                 height: 1.4,
               ),
@@ -65,20 +52,11 @@ class EmptyStateView extends StatelessWidget {
               const SizedBox(height: 20),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryBrand,
-                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 2,
+                  shape: const StadiumBorder(),
                 ),
                 onPressed: onAction,
-                child: Text(
-                  actionLabel!,
-                  style: AppTypography.labelMd.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
+                child: Text(actionLabel!),
               ),
             ],
           ],

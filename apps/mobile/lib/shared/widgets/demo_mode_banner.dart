@@ -27,9 +27,9 @@ class DemoModeBanner extends StatelessWidget {
             child: Text(
               'DEMO MODE',
               style: AppTypography.labelSm.copyWith(
-                fontSize: 10,
+                fontSize: 11,
                 color: AppColors.warning,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -37,7 +37,7 @@ class DemoModeBanner extends StatelessWidget {
           Expanded(
             child: Text(
               'Fictional simulated prices • No live orders placed',
-              style: AppTypography.labelSm.copyWith(fontSize: 10, color: AppColors.onSurfaceVariant),
+              style: AppTypography.labelSm.copyWith(fontSize: 11, color: AppColors.onSurfaceVariant),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -50,7 +50,7 @@ class DemoModeBanner extends StatelessWidget {
                 style: AppTypography.labelSm.copyWith(
                   fontSize: 12,
                   color: AppColors.primary,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

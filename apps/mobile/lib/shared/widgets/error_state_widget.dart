@@ -27,9 +27,8 @@ class ErrorStateWidget extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.errorContainer.withOpacity(0.2),
+                color: AppColors.error.withOpacity(0.15),
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.errorContainer),
               ),
               child: const Icon(Icons.cloud_off_rounded, size: 28, color: AppColors.error),
             ),
@@ -51,11 +50,10 @@ class ErrorStateWidget extends StatelessWidget {
               const SizedBox(height: 12),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.surfaceContainer,
+                  backgroundColor: AppColors.surfaceHigh,
                   foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primaryBrand),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                   visualDensity: VisualDensity.compact,
                 ),
                 onPressed: onRetry,
